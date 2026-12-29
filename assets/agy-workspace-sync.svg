@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Agy-Workspace-Sync">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#115E59"/>
+      <stop offset="100%" stop-color="#0F766E"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#99F6E4"/>
+      <stop offset="100%" stop-color="#5EEAD4"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#bg)"/>
+  <rect x="4.75" y="4.75" width="54.5" height="54.5" rx="15.25" fill="none" stroke="#5EEAD4" stroke-opacity="0.28" stroke-width="1.5"/>
+  <path d="M22 18.5A16 16 0 0 1 47.4 27" fill="none" stroke="url(#ring)" stroke-width="3.2" stroke-linecap="round"/>
+  <polygon points="48.5,31.5 42.6,26.8 50.4,24.4" fill="#5EEAD4"/>
+  <path d="M42 45.5A16 16 0 0 1 16.6 37" fill="none" stroke="#CCFBF1" stroke-width="3.2" stroke-linecap="round"/>
+  <polygon points="15.5,32.5 21.4,37.2 13.6,39.6" fill="#CCFBF1"/>
+  <g stroke="#5EEAD4" stroke-opacity="0.7" stroke-width="2" stroke-linecap="round">
+    <line x1="25" y1="30" x2="36.5" y2="25"/>
+    <line x1="25" y1="30" x2="37.5" y2="38.5"/>
+    <line x1="36.5" y1="25" x2="37.5" y2="38.5"/>
+  </g>
+  <circle cx="25" cy="30" r="4.2" fill="#F0FDFA"/>
+  <circle cx="36.5" cy="25" r="3.6" fill="#5EEAD4"/>
+  <circle cx="37.5" cy="38.5" r="3.6" fill="#99F6E4"/>
+</svg>

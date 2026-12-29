@@ -1,0 +1,29 @@
+# Python bytecode & test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Build, packaging & portable runtime artifacts
+build/
+dist/
+.agy-portable/
+
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+
+# Volatile agent & graph artifacts (keep .agent/gotchas-and-fixes.md & .agent/REPO_MAP.md tracked)
+graphify-out/
+.agent/HANDOFF.md
+.agent/DEBUG_LOG.md
+.agent/.agy_sync_state.json
+.agent/traces/
+
+# Backups, logs, local DBs & OS noise
+*.bak*
+*.log
+*.sqlite*
+.DS_Store
+Thumbs.db

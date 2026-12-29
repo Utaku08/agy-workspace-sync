@@ -1,0 +1,215 @@
+name: Build Portable Releases
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-portable-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
+jobs:
+  build-windows:
+    name: Build Windows (.exe + portable ZIP)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build and test tools
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip pytest pyinstaller
+
+      - name: Run unit tests
+        shell: pwsh
+        run: |
+          pytest -q tests/
+
+      - name: Build Windows executable with PyInstaller
+        shell: pwsh
+        run: |
+          $workDir = Join-Path $env:RUNNER_TEMP "agy-pyi-build"
+          python -m PyInstaller `
+            --noconfirm `
+            --clean `
+            --distpath dist `
+            --workpath $workDir `
+            packaging/agy-workspace-sync.spec
+          if (-not (Test-Path -LiteralPath "dist\Agy-Workspace-Sync.exe")) {
+            throw "Expected dist\Agy-Workspace-Sync.exe was not produced."
+          }
+
+      - name: Smoke-test frozen Windows executable
+        shell: pwsh
+        run: |
+          .\dist\Agy-Workspace-Sync.exe --portable --selftest
+
+      - name: Generate SHA-256 for Windows executable
+        shell: pwsh
+        run: |
+          $exe = "dist\Agy-Workspace-Sync.exe"
+          $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $content = "$hash  Agy-Workspace-Sync.exe`n"
+          [System.IO.File]::WriteAllText("$exe.sha256", $content, [System.Text.UTF8Encoding]::new($false))
+
+      - name: Build Windows portable ZIP
+        shell: pwsh
+        run: |
+          python scripts/build_portable_zip.py --portable-marker --include-exe dist\Agy-Workspace-Sync.exe
+          $zip = Get-ChildItem -LiteralPath dist -Filter "agy-workspace-sync-v*-portable.zip" | Select-Object -First 1
+          if ($null -eq $zip) {
+            throw "Expected portable ZIP not found in dist\."
+          }
+          $winName = $zip.Name -replace '-portable\.zip$', '-windows-portable.zip'
+          $winZip = Join-Path dist $winName
+          Move-Item -LiteralPath $zip.FullName -Destination $winZip -Force
+          Remove-Item -LiteralPath "$($zip.FullName).sha256" -Force -ErrorAction SilentlyContinue
+          $winHash = (Get-FileHash -LiteralPath $winZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $shaText = "$winHash  $winName`n"
+          [System.IO.File]::WriteAllText("$winZip.sha256", $shaText, [System.Text.UTF8Encoding]::new($false))
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: agy-workspace-sync-windows
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            dist/Agy-Workspace-Sync.exe
+            dist/Agy-Workspace-Sync.exe.sha256
+            dist/agy-workspace-sync-v*-windows-portable.zip
+            dist/agy-workspace-sync-v*-windows-portable.zip.sha256
+
+  build-linux:
+    name: Build Linux (.pyz + x64 binary)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build and test tools
+        run: |
+          python -m pip install --upgrade pip pytest pyinstaller
+
+      - name: Run unit tests
+        run: |
+          pytest -q tests/
+
+      - name: Build portable Linux .pyz zipapp
+        run: |
+          python scripts/build_portable_linux.py --out dist/agy-workspace-sync-linux-portable.pyz
+
+      - name: Build standalone Linux PyInstaller binary
+        run: |
+          python scripts/build_portable_linux.py --pyinstaller --out dist/agy-workspace-sync-linux-x64
+
+      - name: Smoke-test Linux artifacts
+        run: |
+          ./dist/agy-workspace-sync-linux-portable.pyz --portable --selftest
+          ./dist/agy-workspace-sync-linux-x64 --portable --selftest
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: agy-workspace-sync-linux
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            dist/agy-workspace-sync-linux-portable.pyz
+            dist/agy-workspace-sync-linux-portable.pyz.sha256
+            dist/agy-workspace-sync-linux-x64
+            dist/agy-workspace-sync-linux-x64.sha256
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate unified SHA256SUMS and publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          shopt -s nullglob
+          binaries=(
+            release-assets/Agy-Workspace-Sync.exe
+            release-assets/agy-workspace-sync-v*-windows-portable.zip
+            release-assets/agy-workspace-sync-linux-portable.pyz
+            release-assets/agy-workspace-sync-linux-x64
+          )
+          if (( ${#binaries[@]} == 0 )); then
+            echo "No release binaries found to publish." >&2
+            exit 1
+          fi
+          (
+            cd release-assets
+            sha256sum \
+              Agy-Workspace-Sync.exe \
+              agy-workspace-sync-v*-windows-portable.zip \
+              agy-workspace-sync-linux-portable.pyz \
+              agy-workspace-sync-linux-x64 \
+              > SHA256SUMS
+          )
+          cat > release-notes.md <<EOF
+          ## Agy-Workspace-Sync ${TAG}
+
+          ### Quel fichier télécharger ? / Which file to download?
+
+          | Système / OS | Fichier recommandé | Description |
+          | --- | --- | --- |
+          | **Windows (recommandé)** | \`agy-workspace-sync-${TAG}-windows-portable.zip\` | Archive portable contenant \`Agy-Workspace-Sync.exe\`, le marqueur \`.portable\` et la documentation. |
+          | **Windows (direct)** | \`Agy-Workspace-Sync.exe\` | Exécutable autonome PyInstaller (sans Python requis, zéro UAC). |
+          | **Linux (recommandé)** | \`agy-workspace-sync-linux-portable.pyz\` | Zipapp portable Python 3.11–3.14+ stdlib-only. |
+          | **Linux (binaire)** | \`agy-workspace-sync-linux-x64\` | Binaire autonome x86_64 PyInstaller. |
+          | **Intégrité** | \`SHA256SUMS\` | Empreintes SHA-256 unifiées pour tous les artefacts ci-dessus. |
+
+          ### Vérification SHA-256
+          - **Linux :** \`sha256sum -c SHA256SUMS --ignore-missing\`
+          - **Windows (PowerShell) :** \`Get-FileHash -Algorithm SHA256 .\Agy-Workspace-Sync.exe\`
+          EOF
+          assets=(
+            "${binaries[@]}"
+            release-assets/*.sha256
+            release-assets/SHA256SUMS
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber
+            gh release edit "$TAG" --notes-file release-notes.md
+          else
+            gh release create "$TAG" "${assets[@]}" --title "$TAG" --notes-file release-notes.md
+          fi

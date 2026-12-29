@@ -1,0 +1,253 @@
+#!/usr/bin/env bash
+# Self-updating portable launcher for Agy-Workspace-Sync (.pyz zipapp).
+set -Eeuo pipefail
+
+SRC_DIR="${AGY_SYNC_SRC_DIR:-${HOME}/Documents/Projet/agy-workspace-sync}"
+RUNTIME_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/agy-workspace-sync-portable"
+PYZ_PATH="${RUNTIME_DIR}/agy-workspace-sync.pyz"
+STAMP_PATH="${RUNTIME_DIR}/.build_stamp"
+MARKER_PATH="${RUNTIME_DIR}/.portable"
+SYSTEM_PYZ_DIR="${RUNTIME_DIR}/system"
+APP_DESKTOP="${XDG_DATA_HOME:-$HOME/.local/share}/applications/agy-workspace-sync-portable.desktop"
+BUREAU_DESKTOP="${HOME}/Bureau/Agy-Workspace-Sync-Portable.desktop"
+
+atomic_write() {
+    local target="$1"
+    local content="$2"
+    local tmp
+    mkdir -p "$(dirname "$target")"
+    tmp="$(mktemp "$(dirname "$target")/.tmp-XXXXXX")"
+    trap 'rm -f "$tmp"' RETURN
+    printf '%s' "$content" >"$tmp"
+    mv -f "$tmp" "$target"
+    trap - RETURN
+}
+
+notify_bg() {
+    local title="$1"
+    local body="$2"
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send --app-name="Agy-Workspace-Sync" "$title" "$body" >/dev/null 2>&1 &
+    fi
+}
+
+compute_fingerprint_and_version() {
+    python3 - "$SRC_DIR" <<'PY'
+import hashlib, re, sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+h = hashlib.sha256()
+entry = root / "agy_workspace_sync.py"
+cfg = root / "agy_sync" / "config.py"
+files = [entry] + sorted((root / "agy_sync").glob("*.py")) if (root / "agy_sync").is_dir() else [entry]
+version = "0.0.0"
+if cfg.is_file():
+    m = re.search(r'^VERSION\s*=\s*["\']([^"\']+)["\']', cfg.read_text(encoding="utf-8"), re.M)
+    if m:
+        version = m.group(1)
+h.update(f"VERSION={version}\n".encode("utf-8"))
+for f in files:
+    if f.is_file():
+        st = f.stat()
+        h.update(f"{f.name}:{st.st_mtime_ns}:{st.st_size}\n".encode("utf-8"))
+print(f"{h.hexdigest()} {version}")
+PY
+}
+
+refresh_desktop_version() {
+    local version="$1"
+    local desk tmp
+    for desk in "$APP_DESKTOP" "$BUREAU_DESKTOP"; do
+        [[ -f "$desk" ]] || continue
+        tmp="$(mktemp "$(dirname "$desk")/.tmp-desktop-XXXXXX")"
+        python3 - "$desk" "$tmp" "$version" <<'PY'
+import re, sys
+from pathlib import Path
+
+src, dst, ver = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+text = src.read_text(encoding="utf-8")
+if re.search(r'^Comment=', text, re.M):
+    text = re.sub(r'^Comment=.*$', f'Comment=Agy-Workspace-Sync v{ver} — Centre de controle portable', text, count=1, flags=re.M)
+if re.search(r'^X-AppVersion=', text, re.M):
+    text = re.sub(r'^X-AppVersion=.*$', f'X-AppVersion={ver}', text, count=1, flags=re.M)
+else:
+    text = text.rstrip("\n") + f"\nX-AppVersion={ver}\n"
+dst.write_text(text, encoding="utf-8")
+PY
+        chmod 755 "$tmp"
+        mv -f "$tmp" "$desk"
+    done
+}
+
+ensure_runtime_marker() {
+    mkdir -p "$RUNTIME_DIR"
+    if [[ ! -f "$MARKER_PATH" ]]; then
+        atomic_write "$MARKER_PATH" $'portable=1\n'
+    fi
+}
+
+sync_pyz_if_needed() {
+    local force="${1:-0}"
+    ensure_runtime_marker
+
+    if [[ ! -f "${SRC_DIR}/agy_workspace_sync.py" || ! -f "${SRC_DIR}/scripts/build_portable_linux.py" ]]; then
+        if [[ -f "$PYZ_PATH" ]]; then
+            return 0
+        fi
+        printf '[ERROR] Source repo not found at %s and no cached .pyz exists.\n' "$SRC_DIR" >&2
+        exit 1
+    fi
+
+    local meta fp live_ver prev_fp=""
+    meta="$(compute_fingerprint_and_version)"
+    fp="${meta%% *}"
+    live_ver="${meta#* }"
+    if [[ -f "$STAMP_PATH" ]]; then
+        prev_fp="$(<"$STAMP_PATH")"
+    fi
+
+    if [[ "$force" == "1" || ! -f "$PYZ_PATH" || "$fp" != "$prev_fp" ]]; then
+        python3 "${SRC_DIR}/scripts/build_portable_linux.py" --out "$PYZ_PATH" >/dev/null
+        chmod 755 "$PYZ_PATH"
+        atomic_write "$STAMP_PATH" "$fp"
+        refresh_desktop_version "$live_ver"
+        notify_bg "Agy-Workspace-Sync Portable" "Mis a jour -> v${live_ver}"
+    fi
+}
+
+resolve_exec_pyz() {
+    local system_state="$1"
+    if [[ "$system_state" == "1" ]]; then
+        mkdir -p "$SYSTEM_PYZ_DIR"
+        local sys_pyz="${SYSTEM_PYZ_DIR}/agy-workspace-sync.pyz"
+        ln -f "$PYZ_PATH" "$sys_pyz" 2>/dev/null || cp -f "$PYZ_PATH" "$sys_pyz"
+        chmod 755 "$sys_pyz"
+        printf '%s' "$sys_pyz"
+    else
+        printf '%s' "$PYZ_PATH"
+    fi
+}
+
+launch_tui() {
+    local exec_pyz="$1"
+    local portable_flag="$2"
+    local -a cmd=(python3 "$exec_pyz")
+    [[ -n "$portable_flag" ]] && cmd+=("$portable_flag")
+    cmd+=(--menu)
+
+    if command -v rio >/dev/null 2>&1; then
+        exec rio -e "${cmd[@]}"
+    elif command -v gnome-terminal >/dev/null 2>&1; then
+        exec gnome-terminal -- "${cmd[@]}"
+    elif command -v xfce4-terminal >/dev/null 2>&1; then
+        exec xfce4-terminal -x "${cmd[@]}"
+    elif command -v x-terminal-emulator >/dev/null 2>&1; then
+        exec x-terminal-emulator -e "${cmd[@]}"
+    else
+        exec "${cmd[@]}"
+    fi
+}
+
+self_sync_launcher() {
+    [[ "${AGY_SYNC_REEXEC:-0}" == "1" ]] && return 0
+    local installed_bin="${HOME}/.local/bin/agy-sync-portable-live"
+    local src_script="${SRC_DIR}/scripts/linux/agy-sync-portable-live"
+    [[ ! -L "$installed_bin" && -f "$src_script" && ! -L "$src_script" ]] || return 0
+    local self_path="$0"
+    local norm_installed="$installed_bin"
+    if command -v realpath >/dev/null 2>&1; then
+        self_path="$(realpath -m "$0" 2>/dev/null || printf '%s' "$0")"
+        norm_installed="$(realpath -m "$installed_bin" 2>/dev/null || printf '%s' "$installed_bin")"
+    fi
+    [[ "$self_path" == "$norm_installed" ]] || return 0
+    if ! cmp -s "$src_script" "$installed_bin" && bash -n "$src_script" 2>/dev/null; then
+        local tmp_bin=""
+        if tmp_bin="$(mktemp "$(dirname "$installed_bin")/.tmp-launcher-XXXXXX" 2>/dev/null)"; then
+            if install -m 755 "$src_script" "$tmp_bin" && mv -f "$tmp_bin" "$installed_bin"; then
+                export AGY_SYNC_REEXEC=1
+                exec "$0" "$@"
+            fi
+            rm -f "$tmp_bin"
+        fi
+    fi
+}
+
+main() {
+    self_sync_launcher "$@"
+    local system_state="0"
+    local mode="default"
+    local -a forwarded=()
+
+    while (($# > 0)); do
+        case "$1" in
+            --system-state)
+                system_state="1"
+                ;;
+            --tui)
+                mode="tui"
+                ;;
+            --rebuild-all)
+                mode="rebuild_all"
+                ;;
+            --build-windows)
+                mode="build_windows"
+                ;;
+            *)
+                forwarded+=("$1")
+                ;;
+        esac
+        shift
+    done
+
+    if [[ "$mode" == "build_windows" ]]; then
+        if [[ ! -f "${SRC_DIR}/scripts/build_windows_standalone.py" ]]; then
+            printf '[ERROR] Missing %s\n' "${SRC_DIR}/scripts/build_windows_standalone.py" >&2
+            exit 1
+        fi
+        exec python3 "${SRC_DIR}/scripts/build_windows_standalone.py" "${forwarded[@]}"
+    fi
+
+    if [[ "$mode" == "rebuild_all" ]]; then
+        sync_pyz_if_needed "1"
+        if [[ ! -f "${SRC_DIR}/scripts/build_portable_zip.py" ]]; then
+            printf '[ERROR] Missing %s\n' "${SRC_DIR}/scripts/build_portable_zip.py" >&2
+            exit 1
+        fi
+        python3 "${SRC_DIR}/scripts/build_portable_zip.py" --portable-marker --include-pyz
+        local meta live_fp live_ver
+        meta="$(compute_fingerprint_and_version)"
+        live_fp="${meta%% *}"
+        live_ver="${meta#* }"
+        atomic_write "$STAMP_PATH" "$live_fp"
+        notify_bg "Agy-Workspace-Sync Portable" "Bundle complet regenere (v${live_ver})"
+        exit 0
+    fi
+
+    sync_pyz_if_needed "0"
+
+    local exec_pyz portable_flag="--portable"
+    exec_pyz="$(resolve_exec_pyz "$system_state")"
+    if [[ "$system_state" == "1" ]]; then
+        portable_flag=""
+        export AGY_SYNC_PORTABLE=0
+    fi
+
+    if [[ "$mode" == "tui" ]]; then
+        launch_tui "$exec_pyz" "$portable_flag"
+    fi
+
+    if ((${#forwarded[@]} == 0)); then
+        if [[ -n "$portable_flag" ]]; then
+            exec python3 "$exec_pyz" "$portable_flag" --web --app-window
+        fi
+        exec python3 "$exec_pyz" --web --app-window
+    fi
+
+    if [[ -n "$portable_flag" ]]; then
+        exec python3 "$exec_pyz" "$portable_flag" "${forwarded[@]}"
+    fi
+    exec python3 "$exec_pyz" "${forwarded[@]}"
+}
+
+main "$@"

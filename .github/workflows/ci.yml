@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.12", "3.13"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install pytest
+        run: python -m pip install --upgrade pip pytest
+
+      - name: Compile Python sources
+        shell: python
+        run: |
+          import pathlib, py_compile
+          files = [pathlib.Path("agy_workspace_sync.py")]
+          files.extend(sorted(pathlib.Path("agy_sync").glob("*.py")))
+          files.extend(sorted(pathlib.Path("scripts").glob("build_*.py")))
+          for f in files:
+              py_compile.compile(str(f), doraise=True)
+          print(f"py_compile OK ({len(files)} files)")
+
+      - name: Run unit tests
+        run: pytest -q tests/
+
+      - name: Run CLI selftest
+        run: python agy_workspace_sync.py --selftest
