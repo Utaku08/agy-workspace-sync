@@ -161,31 +161,38 @@ jobs:
           merge-multiple: true
 
       - name: Generate unified SHA256SUMS and publish release assets
+        shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
+          set -euo pipefail
           shopt -s nullglob
-          binaries=(
-            release-assets/Agy-Workspace-Sync.exe
-            release-assets/agy-workspace-sync-v*-windows-portable.zip
-            release-assets/agy-workspace-sync-linux-portable.pyz
-            release-assets/agy-workspace-sync-linux-x64
-          )
-          if (( ${#binaries[@]} == 0 )); then
-            echo "No release binaries found to publish." >&2
+          if [[ ! -d release-assets ]]; then
+            echo "release-assets directory not found." >&2
             exit 1
           fi
-          (
-            cd release-assets
-            sha256sum \
-              Agy-Workspace-Sync.exe \
-              agy-workspace-sync-v*-windows-portable.zip \
-              agy-workspace-sync-linux-portable.pyz \
-              agy-workspace-sync-linux-x64 \
-              > SHA256SUMS
+          cd release-assets
+          candidates=(
+            Agy-Workspace-Sync.exe
+            agy-workspace-sync-v*-windows-portable.zip
+            agy-workspace-sync-linux-portable.pyz
+            agy-workspace-sync-linux-x64
           )
-          cat > release-notes.md <<EOF
+          binaries=()
+          for f in "${candidates[@]}"; do
+            if [[ -f "$f" ]]; then
+              binaries+=("$f")
+            fi
+          done
+          if (( ${#binaries[@]} == 0 )); then
+            echo "No release binaries found to publish." >&2
+            ls -la >&2
+            exit 1
+          fi
+          sha256sum "${binaries[@]}" > SHA256SUMS
+          cat > ../release-notes.md <<EOF
           ## Agy-Workspace-Sync ${TAG}
 
           ### Quel fichier télécharger ? / Which file to download?
@@ -202,14 +209,16 @@ jobs:
           - **Linux :** \`sha256sum -c SHA256SUMS --ignore-missing\`
           - **Windows (PowerShell) :** \`Get-FileHash -Algorithm SHA256 .\Agy-Workspace-Sync.exe\`
           EOF
-          assets=(
-            "${binaries[@]}"
-            release-assets/*.sha256
-            release-assets/SHA256SUMS
-          )
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${assets[@]}" --clobber
-            gh release edit "$TAG" --notes-file release-notes.md
+          assets=("${binaries[@]}")
+          for sha in *.sha256; do
+            if [[ -f "$sha" ]]; then
+              assets+=("$sha")
+            fi
+          done
+          assets+=(SHA256SUMS)
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --repo "$GH_REPO" --clobber
+            gh release edit "$TAG" --repo "$GH_REPO" --notes-file ../release-notes.md
           else
-            gh release create "$TAG" "${assets[@]}" --title "$TAG" --notes-file release-notes.md
+            gh release create "$TAG" "${assets[@]}" --repo "$GH_REPO" --title "$TAG" --notes-file ../release-notes.md
           fi

@@ -2,6 +2,10 @@
 
 Toutes les évolutions notables d'**Agy-Workspace-Sync** sont documentées ici (format SemVer).
 
+## [8.2.2] - 2026-12-29
+### Corrigé
+- `.github/workflows/build-portable.yml` : ajout explicite de `GH_REPO` / `--repo` (sans checkout dans `publish-release`), `GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}`, `set -euo pipefail`, et filtrage `-f` des binaires/sommes avant `sha256sum` et `gh release`.
+
 ## [8.2.1] - 2026-12-29
 ### Corrigé
 - `agy_sync/cleaner_rules.py` : durcissement multi-OS de `is_sanctuary_path()` (racines système/lecteur `p == p.parent` & `C:\`, `/run/user/*`, `/tmp/rclone*`, `/data/antigravity-data/app/.context-mode`, ainsi que `mesa_shader_cache*` et `rclone*` sous `~/.cache` et les racines d'offload quel que soit `IS_WINDOWS`).

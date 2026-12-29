@@ -28,7 +28,7 @@ from .platform_compat import (
     safe_fchmod,
 )
 
-VERSION = "8.2.1"
+VERSION = "8.2.2"
 SCHEMA_VERSION = "8.0"
 
 ENTRYPOINT_PATH = Path(__file__).resolve().parent.parent / "agy_workspace_sync.py"
