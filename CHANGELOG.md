@@ -2,6 +2,13 @@
 
 Toutes les évolutions notables d'**Agy-Workspace-Sync** sont documentées ici (format SemVer).
 
+## [8.2.1] - 2026-12-29
+### Corrigé
+- `agy_sync/cleaner_rules.py` : durcissement multi-OS de `is_sanctuary_path()` (racines système/lecteur `p == p.parent` & `C:\`, `/run/user/*`, `/tmp/rclone*`, `/data/antigravity-data/app/.context-mode`, ainsi que `mesa_shader_cache*` et `rclone*` sous `~/.cache` et les racines d'offload quel que soit `IS_WINDOWS`).
+- `tests/test_cleaner.py` : alignement de la fixture Electron/Firefox de `test_active_process_guard_marks_busy_and_refuses_deletion` sur `%APPDATA%` / `%LOCALAPPDATA%` sous Windows.
+- `tests/test_cross_platform_v6.py` : détection de Git Bash (hors stub WSL `system32\bash.exe`) dans `test_packaging_artifacts_exist_and_valid_syntax` et test unitaire `IS_WINDOWS=True` pour `is_sanctuary_path()`.
+- `.gitignore` : ajout de `.agent/reports/`.
+
 ## [8.2.0] - 2026-12-29
 ### Ajouté
 - Kit complet de publication GitHub (`README.md`, `LICENSE` MIT, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/ARCHITECTURE.md`).

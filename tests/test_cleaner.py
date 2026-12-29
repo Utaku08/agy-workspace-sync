@@ -205,14 +205,26 @@ def test_selective_rust_target_cleanup_preserves_debug_deps(tmp_path: Path) -> N
 # 5. Active process guard (Electron / Firefox)
 # ---------------------------------------------------------------------------
 
-def test_active_process_guard_marks_busy_and_refuses_deletion(tmp_path: Path) -> None:
+def test_active_process_guard_marks_busy_and_refuses_deletion(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sys
+
     fake_home = tmp_path / "home"
-    electron_cache = fake_home / ".config" / "Code" / "Cache" / "Cache_Data"
+    if sys.platform == "win32":
+        appdata = fake_home / "AppData" / "Roaming"
+        localappdata = fake_home / "AppData" / "Local"
+        monkeypatch.setenv("APPDATA", str(appdata))
+        monkeypatch.setenv("LOCALAPPDATA", str(localappdata))
+        electron_cache = appdata / "Code" / "Cache" / "Cache_Data"
+        ff_cache = localappdata / "Mozilla" / "Firefox" / "Profiles" / "default-release" / "cache2"
+    else:
+        electron_cache = fake_home / ".config" / "Code" / "Cache" / "Cache_Data"
+        ff_cache = fake_home / ".cache" / "mozilla" / "firefox" / "default-release" / "cache2"
     electron_cache.mkdir(parents=True)
     e_file = electron_cache / "entry.bin"
     e_file.write_bytes(b"E" * 1024)
 
-    ff_cache = fake_home / ".cache" / "mozilla" / "firefox" / "default-release" / "cache2"
     ff_cache.mkdir(parents=True)
     f_file = ff_cache / "entry.bin"
     f_file.write_bytes(b"F" * 1024)

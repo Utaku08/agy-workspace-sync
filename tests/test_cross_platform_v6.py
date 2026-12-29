@@ -393,9 +393,25 @@ def test_packaging_artifacts_exist_and_valid_syntax() -> None:
     assert 'cache: "pip"' not in wf_text
     assert "publish-release:" in wf_text
 
-    for sh_path in (live_sh, install_sh):
-        res = subprocess.run(["bash", "-n", str(sh_path)], capture_output=True, text=True, check=False)
-        assert res.returncode == 0, f"bash -n failed for {sh_path}: {res.stderr}"
+    import shutil
+    import sys
+
+    bash_bin: str | None = None
+    if sys.platform == "win32":
+        git_bash = Path(r"C:\Program Files\Git\bin\bash.exe")
+        if git_bash.is_file():
+            bash_bin = str(git_bash)
+        else:
+            cand = shutil.which("bash")
+            if cand and "system32" not in cand.lower():
+                bash_bin = cand
+    else:
+        bash_bin = shutil.which("bash")
+
+    if bash_bin is not None:
+        for sh_path in (live_sh, install_sh):
+            res = subprocess.run([bash_bin, "-n", str(sh_path)], capture_output=True, text=True, check=False)
+            assert res.returncode == 0, f"bash -n failed for {sh_path}: {res.stderr}"
 
 
 def test_build_portable_linux_pyz_deterministic(tmp_path: Path) -> None:
@@ -522,3 +538,21 @@ def test_github_publication_kit_present() -> None:
         p = REPO_ROOT / rel
         assert p.is_file(), f"Missing publication kit file: {rel}"
         assert p.stat().st_size > 0, f"Empty publication kit file: {rel}"
+
+
+def test_is_sanctuary_path_cross_platform_under_mocked_windows() -> None:
+    """Drive roots, POSIX runtime/tmp/context-mode paths stay sanctuary even when IS_WINDOWS=True."""
+    from unittest import mock
+
+    from agy_sync import cleaner_rules
+
+    protected = (
+        "/",
+        "C:\\",
+        "/run/user/1000/foo",
+        "/tmp/rclone_vfs",
+        "/data/antigravity-data/app/.context-mode",
+    )
+    with mock.patch.object(cleaner_rules, "IS_WINDOWS", True):
+        for target in protected:
+            assert cleaner_rules.is_sanctuary_path(target) is True, f"Not sanctuary under IS_WINDOWS=True: {target}"

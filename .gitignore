@@ -20,6 +20,7 @@ graphify-out/
 .agent/DEBUG_LOG.md
 .agent/.agy_sync_state.json
 .agent/traces/
+.agent/reports/
 
 # Backups, logs, local DBs & OS noise
 *.bak*

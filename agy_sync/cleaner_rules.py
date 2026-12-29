@@ -455,20 +455,7 @@ def _check_single_sanctuary(candidate: Path, extra_roots: list[Path]) -> bool:
             if _is_same_or_under(candidate, t_res) or _is_same_or_under(t_res, candidate):
                 return True
 
-        # Dynamic prefix protection in ~/.cache (incl. offload targets) and /tmp
-        cache_roots = {
-            home / ".cache",
-            home_resolved / ".cache",
-            (home / ".cache").resolve(strict=False),
-            *_OFFLOAD_CACHE_ROOTS,
-            *(r.resolve(strict=False) for r in _OFFLOAD_CACHE_ROOTS),
-        }
-        for cache_root in cache_roots:
-            if _is_strictly_under(candidate, cache_root):
-                first = candidate.relative_to(cache_root).parts[0].lower()
-                if first.startswith("mesa_shader_cache") or first.startswith("rclone"):
-                    return True
-
+        # Dynamic prefix protection in /tmp
         tmp_roots = {Path("/tmp"), Path("/tmp").resolve(strict=False)}
         for tmp_root in tmp_roots:
             if _is_strictly_under(candidate, tmp_root):
@@ -496,6 +483,21 @@ def _check_single_sanctuary(candidate: Path, extra_roots: list[Path]) -> bool:
                 rel = candidate.relative_to(ff_root).parts
                 if len(rel) < 2 or rel[1] != "cache2":
                     return True
+
+    # Cross-platform dynamic prefix protection in ~/.cache (incl. offload targets)
+    cache_roots = {
+        home / ".cache",
+        home_resolved / ".cache",
+        (home / ".cache").resolve(strict=False),
+        *_OFFLOAD_CACHE_ROOTS,
+        *(r.resolve(strict=False) for r in _OFFLOAD_CACHE_ROOTS),
+    }
+    for cache_root in cache_roots:
+        rel = _rel_parts_under(candidate, cache_root)
+        if rel:
+            first = rel[0].lower()
+            if first.startswith("mesa_shader_cache") or first.startswith("rclone"):
+                return True
 
     # Workspace & dev sanctuary path components
     parts_low = _split_parts_low(candidate)
@@ -531,6 +533,19 @@ def is_sanctuary_path(
     raw = str(path).strip()
     if not raw or "\x00" in raw:
         return True
+    if raw in ("/", "\\"):
+        return True
+    raw_posix_low = raw.replace("\\", "/").rstrip("/").lower()
+    if (
+        not raw_posix_low
+        or (len(raw_posix_low) == 2 and raw_posix_low[0].isalpha() and raw_posix_low[1] == ":")
+        or raw_posix_low == "/run/user"
+        or raw_posix_low.startswith("/run/user/")
+        or raw_posix_low.startswith("/tmp/rclone")
+        or raw_posix_low == "/data/antigravity-data/app/.context-mode"
+        or raw_posix_low.startswith("/data/antigravity-data/app/.context-mode/")
+    ):
+        return True
     is_win = _rt("IS_WINDOWS")
     try:
         if is_win:
@@ -546,6 +561,9 @@ def is_sanctuary_path(
             lexical = Path(os.path.abspath(expanded))
             resolved = lexical.resolve(strict=False)
     except (OSError, ValueError, RuntimeError):
+        return True
+
+    if lexical == lexical.parent or resolved == resolved.parent:
         return True
 
     extra_roots: list[Path] = []
