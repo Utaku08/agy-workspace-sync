@@ -173,5 +173,5 @@ Documentation technique :
 
 ## Auteur & Licence
 
-- **Auteur :** Crokaert Johan — [github.com/Utaku08](https://github.com/Utaku08) — `crokaertjohan@gmail.com`
+- **Auteur :** Johan — [github.com/Utaku08](https://github.com/Utaku08) — ``
 - **Licence :** [MIT](LICENSE)
