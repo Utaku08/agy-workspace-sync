@@ -213,5 +213,5 @@ Documentation technique : [Architecture & DAG strict](docs/ARCHITECTURE.md) · [
 
 ## Licence & Auteur
 
-- **Auteur** : Johan Crokaert — [github.com/Utaku08](https://github.com/Utaku08) — `crokaertjohan@gmail.com`
+- **Auteur** : Johan Crokaert — [github.com/Utaku08](https://github.com/Utaku08) — ``
 - **Licence** : [MIT](LICENSE)
