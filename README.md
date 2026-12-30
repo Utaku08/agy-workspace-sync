@@ -1,190 +1,217 @@
 <div align="center">
-  <img src="assets/agy-workspace-sync.svg" alt="Agy-Workspace-Sync Logo" width="112" height="112" />
-  <h1>Agy-Workspace-Sync</h1>
-  <p><strong>Centre de contrôle local, forensique 0-Token & maintenance PC/Dev — sans dépendance externe.</strong></p>
 
-  <p>
-    <img src="https://img.shields.io/badge/version-9.0.0-0B57D0?style=flat-square" alt="Version 9.0.0" />
-    <img src="https://img.shields.io/badge/python-3.11%E2%80%933.14%20stdlib--only-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11-3.14 stdlib-only" />
-    <img src="https://img.shields.io/badge/IA-0--Token%20AST-146C2E?style=flat-square" alt="0-Token AST" />
-    <img src="https://img.shields.io/badge/OS-Linux%20%26%20Windows%20Portable-444746?style=flat-square" alt="Linux & Windows Portable" />
-    <img src="https://img.shields.io/badge/UI-Material%20Design%203-6750A4?style=flat-square" alt="Material Design 3" />
-    <img src="https://img.shields.io/badge/license-MIT-5F6368?style=flat-square" alt="MIT License" />
-  </p>
+<img src="assets/agy-workspace-sync.svg" alt="Agy-Workspace-Sync Logo" width="96" height="96" />
+
+# Agy-Workspace-Sync
+
+**Cockpit local 0-Token, Material Design 3 à bord perdu, Forensique multi-projets &amp; Multi-Codeurs IA pour Linux et Windows**
+
+<p>
+  <a href="https://github.com/Utaku08/agy-workspace-sync/releases/tag/v9.0.0"><img src="https://img.shields.io/badge/version-v9.0.0-1f6feb?style=flat-square" alt="Version v9.0.0" /></a>
+  <img src="https://img.shields.io/badge/Python-3.11%E2%80%933.14%20%C2%B7%200%20d%C3%A9pendance-3776ab?style=flat-square" alt="Python 3.11-3.14 stdlib-only" />
+  <img src="https://img.shields.io/badge/tests-137%20PASS-2ea043?style=flat-square" alt="137 tests PASS" />
+  <img src="https://img.shields.io/badge/DAG-0%20cycle-0969da?style=flat-square" alt="DAG 0 cycle" />
+  <img src="https://img.shields.io/badge/Linux-.deb%20%2F%20.pyz%20%2F%20x64-f59e0b?style=flat-square" alt="Linux .deb / .pyz / x64" />
+  <img src="https://img.shields.io/badge/Windows-.exe%20%2F%20Standalone-0078d4?style=flat-square" alt="Windows .exe / Standalone" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Licence-MIT-6e7781?style=flat-square" alt="Licence MIT" /></a>
+</p>
+
+<p>
+  <a href="#nouveautes-v90">Nouveautés v9.0</a> ·
+  <a href="#fonctionnalites">Fonctionnalités</a> ·
+  <a href="#codeurs-ia">Codeurs IA</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#cli">CLI</a> ·
+  <a href="#compilation">Compilation</a> ·
+  <a href="#securite">Sécurité</a>
+</p>
+
 </div>
 
 ---
 
-## Pourquoi Agy-Workspace-Sync ?
-
-Travailler avec des agents IA sur plusieurs dépôts expose vite aux mêmes problèmes :
-- **Gaspillage de tokens** : relire des fichiers monolithes, des dépendances circulaires ou des docs obsolètes consomme du contexte inutilement.
-- **Risques opérationnels** : fichiers sensibles (`.env`, clés SSH, configs MCP mal protégées) et caches système/dev qui saturent le disque.
-- **Outillage lourd** : beaucoup d'outils exigent Electron, Node.js ou un cloud tiers.
-
-**Agy-Workspace-Sync** résout ces problèmes en **pur Python stdlib (`3.11–3.14+`)**, 100 % local, hors-ligne et portable : il cartographie vos projets en **0 token**, détecte la dérive documentaire et les risques de sécurité avant de lancer un agent, nettoie les caches en zone sûre et fournit un centre de contrôle Material Design 3 autonome sur `127.0.0.1`.
-
----
-
-## Fonctionnalités détaillées
-
-### 1. Moteur Forensique 0-Token & Deep SHA-256
-Analyse statique locale de vos dépôts sans appeler aucun LLM :
-- Empreinte **`SHA-256` profonde** avec réutilisation de cache (`×5–8` plus rapide sur les relances).
-- Extraction AST multi-langages : classes, fonctions, imports et graphe de dépendances.
-- Détection des **monolithes** (`> 800L`), **cycles d'import**, **God Nodes** et **Doc-Drift flou** (docs désynchronisées du code réel).
-- Génération de `REPO_MAP.md` et `FORENSIC_REPORT.md` prêts à être consommés par un agent.
-
-### 2. Centre de Contrôle Material Design 3 (`--web --app-window`)
-Interface locale à bord perdu servant un HTML autonome depuis `127.0.0.1` :
-- **100 % hors-ligne** (aucun CDN, aucun Electron, aucun compte requis).
-- **4 palettes** Material Design 3 et thèmes **Clair / Sombre** persistés localement.
-- Flux **SSE temps réel** pour suivre les analyses, nettoyages et réparations en direct.
-- **Fermeture instantanée à la croix `X`** (`navigator.sendBeacon` + `fetch(..., {keepalive: true})` + détection EOF socket TCP + `AutoShutdownController`).
-
-### 3. Interface Terminal TUI auto-responsive (`--menu`)
-Mode console natif en plein écran (`Alt-Screen`) compatible **Linux** et **Windows** (`msvcrt`) :
-- Redimensionnement dynamique avec debounce (`SIGWINCH` sous POSIX).
-- Navigation clavier complète vers l'audit, le nettoyage, le radar GitHub et les paramètres.
-
-### 4. Nettoyage PC/Dev Ultra-Sûr & Maintenance SQLite
-Purge déterministe classée en 3 niveaux stricts :
-- **`SAFE`** : caches jetables (bytecode Python, caches de build, temporaires vérifiés).
-- **`REVIEW`** : éléments volumineux soumis à validation explicite avant suppression.
-- **`SYSTEM_RO`** : chemins système ou sensibles en lecture seule (jamais supprimés).
-- **Hard Sanctuary** (Linux Mint & Windows) protégeant les répertoires système, profils personnels et dépôts critiques.
-- Maintenance **SQLite** non destructive (`wal_checkpoint` et `PRAGMA optimize`).
-
-### 5. Radar GitHub Contextuel, Traduction FR & Auto-Installeur
-Découverte de briques utiles à partir du profil réel de votre workspace :
-- Filtrage contextuel par catégorie : `skill`, `plugin`, `mcp`, `cli`.
-- **Traduction FR automatique** des descriptions avec cache local.
-- **Auto-installeur vérifié** (validation d'URL GitHub, sauvegardes atomiques, protection contre les chemins traversants et `zip/tar bomb`).
-
-### 6. Audit Interne, Logs & Export LLM Anonymisé (`#logs`)
-Traçabilité complète des actions effectuées par l'outil :
-- Modes **Standard** et **Verbose**.
-- **Masquage automatique des PII et secrets** (chemins `/home/<user>`, `C:\Users\<user>`, adresses IP locales, e-mails, tokens API/GitHub).
-- Exports multi-formats : `.md`, `.json`, `.jsonl`, `.txt` et profil **`llm`** anonymisé prêt à coller dans un ticket ou une session IA.
-
-### 7. Moteur d'Auto-Réparation Interne
-Corrections ciblées et non destructives avec sauvegarde préalable :
-- Durcissement des permissions de fichiers privés (`chmod 0600` sous POSIX).
-- Désactivation sûre de serveurs MCP problématiques (`disabled: true`) au lieu de supprimer la configuration.
-- Détection/nettoyage de **symlinks morts**.
-- Signalement et resynchronisation **Doc-Drift**.
-- Entretien **SQLite WAL**.
-
-### 8. Découverte Multi-Agents, Synthèse Post-Scan & Parité (v9.0.0)
-- **Découverte dynamique multi-codeurs** (`agy_sync/agent_discovery.py`) : détecte **12 agents IA** (`Antigravity`, `Gemini CLI`, `Claude Code`, `Codex CLI`, `Cursor`, `Windsurf`, `OpenCode`, `Cline`, `Roo Code`, `Continue`, `Aider`, `VS Code Copilot`), recense tous les plugins/skills installés et vérifie la parité (`Source`, `CLI`, `.pyz`, `.desktop`, `.deb`).
-- **Radar 1-clic `Installer`** : prévisualisation `dry_run` puis installation vérifiée avec mise en miroir optionnelle des skills (`--radar-install`, `POST /api/radar/quick-install`).
-- **Vue Synthèse Post-Scan (`#synthesis`)** : ouverture automatique après `Sync rapide` / `Audit profond` (ratio cache SHA-256, delta santé, drift/alertes, projets modifiés).
-- **Paramètres validés** (`schema_version = "9.0"`) en **8 catégories** + suivi toolchain (`graphify`, `agy-fast`, `context-mode`, `unslop-anything`, `adb`, `rg`, `fd`, `uv`).
+<a id="nouveautes-v90"></a>
+> ### Nouveautés majeures `v9.0.0`
+> 1. **Découverte dynamique de 12 codeurs IA** (`agy_sync/agent_discovery.py`) avec inventaire filtrable des plugins, skills et configurations MCP installés.
+> 2. **Bouton `Installer` 1-clic sur le Radar GitHub** (`POST /api/radar/quick-install`), filtrage anti-bruit (`awesome-*`, démos 0 étoile, doublons) et **miroir multi-agents** non destructif.
+> 3. **Vue `Synthèse` automatique post-scan (`#synthesis`)** : ouverture auto après `Sync rapide` ou `Audit profond`, deltas avant/après (santé, drift, alertes) et ratio de cache `SHA-256`.
+> 4. **Parité Source / CLI / Portable / `.deb` en 1 clic** via `audit_install_parity()`, `--parity-check` et `scripts/linux/sync_all_installs.sh` (zéro `sudo`).
+> 5. **Paquet natif `.deb` Debian / Ubuntu / Linux Mint** (`agy-workspace-sync_9.0.0-1_all.deb`) généré sans root par `scripts/build_deb.py` (`dpkg-deb --build --root-owner-group`).
+> 6. **Socle `v8.x` consolidé** : `Logs & Audit` anonymisés pour LLM, `Auto-Remediator` avec sauvegardes `.bak.<ts>`, `8` catégories de Paramètres validées côté serveur et fermeture instantanée de la fenêtre desktop à la croix `X`.
 
 ---
 
-## Démarrage rapide (< 60s) & Installation
+## Pourquoi `Agy-Workspace-Sync` ?
 
-### Prérequis
-- **Aucun** si vous utilisez les binaires/archives autonomes des Releases GitHub.
-- Depuis les sources : **Python 3.11 à 3.14+** uniquement (aucun `pip install` requis pour l'exécution).
+- **Économie massive de tokens IA avant chaque session** : cartographie locale, détection des changements et `Doc-Drift` sans appeler aucun LLM. Vos prompts démarrent avec un contexte exact au lieu de relire tout le dépôt.
+- **Détection forensique 0-LLM** : empreinte `SHA-256` profonde (`--forensic` / `--deep-hash`) pour repérer les mutations furtives à `mtime`/taille identiques, AST multi-langages, cycles d'import, God Nodes et vérification UI `unslop-anything` (`detect.js` `0/0/0`).
+- **Hygiène PC/Dev sans `sudo` ni risque** : nettoyage classé en 3 tiers (`SAFE` / `REVIEW` / `SYSTEM_RO`) protégé par **Hard Sanctuary** Linux Mint & Windows, plus maintenance SQLite non destructive (`wal_checkpoint(PASSIVE)` + `optimize`).
+- **Autonomie totale, sans Electron ni cloud** : `100 %` Python stdlib (`3.11–3.14`), **0 dépendance externe** à l'exécution, serveur HTTP/SSE éphémère lié à `127.0.0.1`, interface Material Design 3 hors-ligne, **23 modules** (`< 1 500` lignes/module) et **0 cycle** dans le DAG.
 
-### Linux
+---
+
+<a id="fonctionnalites"></a>
+## Toutes les fonctionnalités (9 vues M3 & moteur)
+
+| Vue / Module | Rôle | Actions clés |
+| :--- | :--- | :--- |
+| **1. `Aperçu`** | Tableau de bord synthétique du poste et des dépôts. | Score de santé global + ventilation exacte, deltas inter-runs (`prev_report.json` vs `last_report.json`), KPI projets / alertes / cache. |
+| **2. `Projets`** | Forensique multi-projets 0-Token. | AST multi-langages, Deep `SHA-256` (×5–8 threads), monolithes, cycles d'import, God Nodes, `Doc-Drift` flou, **Side Sheet** de détail + prompt Antigravity prêt à copier. |
+| **3. `Nettoyage`** | Hygiène disque PC/Dev et bases SQLite. | Tiers `SAFE` / `REVIEW` / `SYSTEM_RO`, **Hard Sanctuary** Linux Mint & Windows (racines, profils, symlinks sortants protégés), `wal_checkpoint` / `optimize` SQLite, Cargo offload. |
+| **4. `Outils & Agents`** | Inventaire unifié de l'environnement IA & Dev. | **12 codeurs IA** détectés dynamiquement, inventaire filtrable de tous les plugins & skills installés, audit parité Portable / Installé / `.deb` en 1 clic, audit MCP + DLP. |
+| **5. `Radar GitHub`** | Veille technique contextuelle 0-token. | Découverte multi-codeurs équilibrée (catégorie `Agent Skill`), traduction FR automatique + cache local, bouton **`Installer` 1-clic** vérifié, filtre `Installables uniquement`, miroir multi-agents. |
+| **6. `Synthèse`** (`#synthesis`) | Compte-rendu exécutif immédiat post-scan. | Redirection automatique après `Sync rapide` ou `Audit profond` (`auto_redirect_synthesis`), deltas avant/après, ratio de cache `SHA-256`, actions immédiates. |
+| **7. `Logs & Audit`** (`#logs`) | Observabilité interne structurée et partageable. | Journal JSONL `0o600`, filtres par sévérité/module, mode `Verbose`, **anonymisation PII** pour partage LLM, exports `.md`, `.json`, `.jsonl`, `.txt` et `llm`. |
+| **8. `Auto-Remediator`** | Corrections internes réversibles et atomiques. | Sauvegarde `.bak.<ts>` préalable : `chmod 0600` sur `.env` / `mcp_config.json`, désactivation MCP optionnel (`disabled: true`), symlinks morts, `Doc-Drift`, SQLite WAL. |
+| **9. `Paramètres` & `À propos`** | Configuration complète et diagnostic du cockpit. | **8 catégories** validées côté serveur (`SCHEMA_VERSION = "9.0"`), migration auto depuis `"8.0"`, Reset, Export JSON, version et contrôle des mises à jour. |
+| **Terminal TUI (`--menu`)** | Interface plein écran sans navigateur. | Auto-responsive (`Alt-Screen`, `SIGWINCH` sous Linux / `msvcrt` sous Windows), raccourcis directs vers scans, nettoyage, outils, logs et réparations. |
+
+---
+
+<a id="codeurs-ia"></a>
+## Écosystème Multi-Codeurs IA supportés (`12` agents)
+
+Détection **100 % en lecture seule** par `agy_sync/agent_discovery.py`, sur Linux, Windows et macOS (sans `sudo`).
+
+| Agent | Chemins / Points d'entrée détectés (Linux & Windows) | Audit Skills / Plugins / MCP |
+| :--- | :--- | :--- |
+| **Google Antigravity** | `agy`, `antigravity`, `~/.gemini`, `~/.gemini/config/mcp_config.json`, `$XDG_CONFIG_HOME/Antigravity`, `%APPDATA%\Antigravity` | Skills (`~/.gemini/{config,antigravity}/skills`), Plugins (`~/.gemini/{config,antigravity}/plugins`), MCP (`mcp_config.json`), sondes symlinks offload |
+| **Gemini CLI** | `gemini`, `~/.gemini/settings.json`, `~/.gemini/extensions` | Extensions / Plugins (`~/.gemini/extensions`) |
+| **Claude Code** | `claude`, `~/.claude`, `~/.claude.json`, `~/.claude/commands`, `~/.claude/agents` | Skills (`~/.claude/skills`), Plugins (`~/.claude/plugins`), MCP (`~/.claude.json`) |
+| **OpenAI Codex CLI** | `codex`, `~/.codex`, `~/.codex/config.toml` | Skills (`~/.codex/skills`, `~/.agents/skills`), MCP (`~/.codex/config.toml`) |
+| **Cursor** | `cursor`, `~/.cursor`, `~/.cursor/rules` | Rules / Skills (`~/.cursor/rules`), MCP (`~/.cursor/mcp.json`) |
+| **Windsurf** | `windsurf`, `~/.codeium/windsurf` | MCP (`~/.codeium/windsurf/mcp_config.json`) |
+| **OpenCode** | `opencode`, `$XDG_CONFIG_HOME/opencode`, `$XDG_DATA_HOME/opencode`, `%APPDATA%\opencode`, `%LOCALAPPDATA%\opencode` | Détection binaire & configuration |
+| **Cline** | VS Code `globalStorage/saoudrizwan.claude-dev`, `~/.vscode/extensions/saoudrizwan.claude-dev-*` | Détection extension & stockage global |
+| **Roo Code** | VS Code `globalStorage/rooveterinaryinc.roo-cline`, `~/.vscode/extensions/rooveterinaryinc.roo-cline-*` | Détection extension & stockage global |
+| **Continue** | `~/.continue`, `~/.vscode/extensions/continue.continue-*` | Détection configuration & extension |
+| **Aider** | `aider`, `~/.aider*` | Détection binaire & fichiers de session/config |
+| **VS Code Copilot** | `~/.vscode/extensions/github.copilot-*` | Détection extension VS Code |
+
+---
+
+<a id="installation"></a>
+## Installation & Démarrage rapide (`< 60s`)
+
+### Quel fichier télécharger dans GitHub Releases ?
+
+| Plateforme | Fichier | Détails |
+| :--- | :--- | :--- |
+| **Debian / Ubuntu / Linux Mint** | `agy-workspace-sync_9.0.0-1_all.deb` | Paquet natif `.deb` (commandes `agy-sync`, `agy-sync-desktop`, entrée menu & icône SVG). |
+| **Windows (portable `.exe`)** | `agy-workspace-sync-v9.0.0-windows-portable.zip` | Inclut `Agy-Workspace-Sync.exe`, le marqueur `.portable` et la documentation. |
+| **Windows (zéro installation / AV-friendly)** | `agy-workspace-sync-v9.0.0-windows-standalone.zip` | Embarque Python `3.12.9` officiel (téléchargé depuis `www.python.org` + SHA-256), **0 faux positif antivirus**, lanceurs `.vbs` / `.bat`. |
+| **Linux (portable `.pyz`)** | `agy-workspace-sync-linux-portable.pyz` | Zipapp stdlib-only exécutable sur Python `3.11–3.14+`. |
+| **Linux (binaire x86_64)** | `agy-workspace-sync-linux-x64` | Binaire autonome compilé via PyInstaller. |
+| **Vérification d'intégrité** | `SHA256SUMS` | Empreintes SHA-256 unifiées de tous les livrables de la release. |
+
+### Debian / Ubuntu / Linux Mint
+
 ```bash
-# 1. Lancer directement depuis les sources
-python3 agy_workspace_sync.py --web --app-window
+# 1. Installer le paquet natif .deb
+sudo apt install ./agy-workspace-sync_9.0.0-1_all.deb
+agy-sync-desktop
 
-# 2. Ou lancer le menu terminal TUI
-python3 agy_workspace_sync.py --menu
-
-# 3. Auto-test sans effet de bord
-python3 agy_workspace_sync.py --selftest
-```
-Pour installer le paquet natif Debian/Ubuntu/Linux Mint (`.deb`) :
-```bash
-python3 scripts/build_deb.py --out-dir dist
-sudo apt install ./dist/agy-workspace-sync_9.0.0-1_all.deb
-```
-Pour synchroniser toutes les installations locales sans `sudo` (Source ↔ CLI ↔ `.pyz` ↔ `.desktop`) :
-```bash
+# 2. Ou synchroniser Source / CLI / .pyz / icône bureau portable sans sudo
 bash scripts/linux/sync_all_installs.sh
-agy-sync --parity-check
-agy-sync --agents
+
+# 3. Ou lancer directement depuis les sources
+python3 agy_workspace_sync.py --web --app-window
 ```
-Pour l'icône bureau auto-mise à jour (`.pyz` local) :
-```bash
-bash scripts/linux/install_portable_desktop.sh
-```
-Le lanceur `~/.local/bin/agy-sync-portable-live` se synchronise automatiquement avec le dépôt source (variable `AGY_SYNC_SRC_DIR` ou `${HOME}/Documents/Projet/agy-workspace-sync`) et prend en charge `--tui`, `--system-state`, `--rebuild-all` et `--build-windows`.
 
 ### Windows
-Trois options au choix (sans droits administrateur / zéro UAC) :
-1. **Releases GitHub (recommandé)** : téléchargez `agy-workspace-sync-v9.0.0-windows-portable.zip` (contient `Agy-Workspace-Sync.exe` + `.portable`) ou directement `Agy-Workspace-Sync.exe`.
-2. **ZIP Standalone Python embarqué** (zéro installation) : générez ou ouvrez l'archive standalone et double-cliquez sur `Lancer-Agy-Workspace-Sync.vbs` (sans fenêtre console).
-3. **Script PowerShell local** :
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File scripts\windows\install-windows.ps1
-   ```
 
-### Mode Portable (`--portable` / `.portable`)
-En passant `--portable` (ou en plaçant un fichier `.portable` à côté de l'application), toute la configuration, le cache et les journaux sont confinés dans `.agy-portable/` à la racine de l'application.
+```powershell
+# Portable (.exe) : décompresser le ZIP puis double-cliquer sur Agy-Workspace-Sync.exe
+# Standalone (Python 3.12.9 embarqué) : décompresser puis double-cliquer sur Lancer-Agy-Workspace-Sync.vbs
+
+# Ou installation PowerShell utilisateur (depuis le dépôt cloné)
+powershell -ExecutionPolicy Bypass -File scripts/windows/install-windows.ps1
+```
+
+### Mode `100 %` Portable (`--portable` / `.portable`)
+
+Placez un fichier vide nommé `.portable` à côté de l'application (ou passez `--portable`) : toute la configuration et le cache sont isolés dans `.agy-portable/{config,cache}` sans rien écrire dans le profil système.
+
+```bash
+python3 agy_workspace_sync.py --portable --web --app-window
+```
 
 ---
 
+<a id="cli"></a>
+## Référence CLI essentielle
+
+| Option | Rôle |
+| :--- | :--- |
+| `--web --app-window` | Lance l'application web M3 locale (`127.0.0.1` + SSE) dans une fenêtre dédiée sans barre d'outils. |
+| `--keep-alive` | Maintient le serveur `--web` actif même après fermeture de la fenêtre. |
+| `--menu` | Ouvre l'interface Terminal TUI plein écran auto-responsive. |
+| `--forensic` (alias `--deep-hash`) | Force la relecture et le re-hachage `SHA-256` complet (détecte les mutations furtives). |
+| `--agents` | Affiche les 12 agents codeurs IA détectés, leurs plugins et skills installés. |
+| `--parity-check` | Vérifie la parité entre `Source`, `CLI`, `Portable .pyz`, `.desktop` et `.deb`. |
+| `--radar` | Active le Radar GitHub contextuel 0-token (cache 24h, lecture seule). |
+| `--radar-install OWNER/REPO` | Inspecte et installe un outil GitHub Radar vérifié (respecte `--dry-run` et `-y` / `--yes`). |
+| `--clean-scan` | Scanne les caches PC/Dev en lecture seule (tableau ou `--json`). |
+| `--clean-safe` | Nettoie les cibles `SAFE` et exécute la maintenance SQLite (respecte `--dry-run`). |
+| `--logs-export FMT` | Exporte les logs d'audit (`md`, `json`, `jsonl`, `txt`, `llm` — anonymisés par défaut, `--out PATH`, `--verbose`, `--no-anonymize`). |
+| `--remediate-list` | Liste les auto-réparations internes disponibles en lecture seule. |
+| `--portable` | Active le mode portable autonome (`.agy-portable/{config,cache}`). |
+| `--selftest` | Exécute l'auto-test intégré dans un bac à sable temporaire (aucun effet de bord). |
+
+---
+
+<a id="compilation"></a>
 ## Compilation, Tests & Développement
 
 ```bash
-# Vérification syntaxique rapide
-python3 -m py_compile agy_workspace_sync.py agy_sync/*.py scripts/build_*.py
+# Tests unitaires & intégration (137 tests PASS)
+PYTHONDONTWRITEBYTECODE=1 pytest -o cache_dir=/tmp/agy_sync_pytest_cache -q
 
-# Suite de tests
-pytest -q tests/
-
-# Auto-test CLI
+# Auto-test autonome
 python3 agy_workspace_sync.py --selftest
 
-# Construire l'archive Linux portable (.pyz)
+# Construire le paquet natif Debian/Ubuntu/Linux Mint (.deb + .sha256)
+python3 scripts/build_deb.py
+
+# Construire le zipapp Linux portable (.pyz)
 python3 scripts/build_portable_linux.py --out dist/agy-workspace-sync-linux-portable.pyz
 
 # Construire le ZIP portable multi-plateforme (+ .sha256)
-python3 scripts/build_portable_zip.py --portable-marker --include-pyz
+python3 scripts/build_portable_zip.py
 
-# Construire le ZIP Windows Standalone avec Python officiel embarqué
+# Construire le ZIP Windows Standalone (Python 3.12.9 officiel embarqué)
 python3 scripts/build_windows_standalone.py
-```
-Sous Windows (PowerShell), pour compiler l'exécutable PyInstaller :
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\windows\build_windows_exe.ps1
-```
-Vérifier l'intégrité d'un téléchargement avec `SHA256SUMS` :
-```bash
-# Linux
-sha256sum -c SHA256SUMS --ignore-missing
-```
-```powershell
-# Windows (PowerShell)
-Get-FileHash -Algorithm SHA256 .\Agy-Workspace-Sync.exe
+
+# Vérifier l'intégrité des livrables téléchargés
+sha256sum -c SHA256SUMS
 ```
 
-Documentation technique :
-- [Architecture & DAG strict](docs/ARCHITECTURE.md)
-- [Guide de contribution](CONTRIBUTING.md)
-- [Historique des versions](CHANGELOG.md)
-- [Politique de sécurité](SECURITY.md)
+```powershell
+# Windows : compiler Agy-Workspace-Sync.exe (PyInstaller)
+powershell -ExecutionPolicy Bypass -File scripts/windows/build_windows_exe.ps1
+```
+
+Orchestration complète de release (builds, vérifications, tag & publication GitHub) :
+
+```bash
+bash scripts/release.sh --dry-run
+```
+
+Documentation technique : [Architecture & DAG strict](docs/ARCHITECTURE.md) · [Guide de contribution](CONTRIBUTING.md) · [Historique des versions](CHANGELOG.md)
 
 ---
 
+<a id="securite"></a>
 ## Sécurité & Confidentialité
 
-- Serveur web lié exclusivement à la boucle locale **`127.0.0.1`** (jamais exposé sur `0.0.0.0`).
-- Jeton de session aléatoire **256 bits** validé en temps constant (`hmac.compare_digest`), vérification `Host` et `Origin`, plafond de payload `64 KiB` et en-têtes **CSP** stricts.
-- **Zéro télémétrie**, zéro appel cloud caché, zéro élévation `sudo`/UAC.
-- Masquage automatique des PII et secrets dans les exports d'audit LLM.
-- Voir [SECURITY.md](SECURITY.md) pour le modèle de menace complet et le signalement de vulnérabilités.
+- **Surface réseau minimale** : serveur HTTP/SSE local lié uniquement à `127.0.0.1:<port>` (jamais `0.0.0.0`), authentifié par jeton **256 bits** (`hmac.compare_digest`), validation `Host`/`Origin`, en-têtes **CSP** stricts et corps de requête plafonné à `64 KiB`.
+- **Hard Sanctuary** : aucune suppression possible de répertoires système, profils personnels, fichiers sensibles ou symlinks sortants ; les éléments `SYSTEM_RO` sont strictement en lecture seule.
+- **Zéro télémétrie & anonymisation PII** : aucune donnée envoyée vers un tiers. Les exports `#logs` (`llm`, `.md`, `.json`, `.jsonl`, `.txt`) masquent automatiquement secrets et chemins personnels.
+- Voir [SECURITY.md](SECURITY.md) pour le modèle de menace complet et la procédure de signalement.
 
 ---
 
-## Auteur & Licence
+## Licence & Auteur
 
-- **Auteur :** Crokaert Johan — [github.com/Utaku08](https://github.com/Utaku08) — `crokaertjohan@gmail.com`
-- **Licence :** [MIT](LICENSE)
+- **Auteur** : Johan Crokaert — [github.com/Utaku08](https://github.com/Utaku08) — `crokaertjohan@gmail.com`
+- **Licence** : [MIT](LICENSE)

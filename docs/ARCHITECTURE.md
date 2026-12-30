@@ -1,6 +1,6 @@
 # Architecture — Agy-Workspace-Sync (`v9.0.0`)
 
-Agy-Workspace-Sync repose sur une architecture modulaire **100 % Python stdlib (`3.11–3.14+`)**, sans dépendance externe à l'exécution et sans cycle d'import (**DAG strict = `0` cycle**).
+Agy-Workspace-Sync repose sur une architecture modulaire **100 % Python stdlib (`3.11–3.14+`)**, **23 modules** (`< 1 500` lignes/module), sans dépendance externe à l'exécution et sans cycle d'import (**DAG strict = `0` cycle**).
 
 ## Graphe de dépendances strict (DAG)
 
@@ -8,7 +8,7 @@ Agy-Workspace-Sync repose sur une architecture modulaire **100 % Python stdlib (
 platform_compat
   <- config
     <- security
-      <- audit_log
+      <- {agent_discovery, audit_log}
         <- web_lifecycle
           <- {forensics, updater}
             <- {radar_i18n, scanner}
