@@ -1,4 +1,4 @@
-"""agy_sync.config — Constants, regexes, schema 8.0 config, atomic I/O, SemVer & WorkspaceLock."""
+"""agy_sync.config — Constants, regexes, schema 9.0 config, atomic I/O, SemVer & WorkspaceLock."""
 from __future__ import annotations
 
 import contextlib
@@ -28,8 +28,8 @@ from .platform_compat import (
     safe_fchmod,
 )
 
-VERSION = "8.2.2"
-SCHEMA_VERSION = "8.0"
+VERSION = "9.0.0"
+SCHEMA_VERSION = "9.0"
 
 ENTRYPOINT_PATH = Path(__file__).resolve().parent.parent / "agy_workspace_sync.py"
 APP_ROOT = get_app_root(ENTRYPOINT_PATH)
@@ -612,7 +612,7 @@ def load_or_init_config(extra_roots: list[Path]) -> dict[str, Any]:
                             merged_packs[pk] = pv
                 cfg["skill_packs"] = merged_packs
                 _normalize_loaded_settings(cfg)
-                if prev_schema in {"1.0", "2.0", "3.0", "3.1", "3.2", "3.3", "4.0", "4.2", "5.0", "5.1", "5.2", "6.0", "7.0", "7.1"}:
+                if prev_schema in {"1.0", "2.0", "3.0", "3.1", "3.2", "3.3", "4.0", "4.2", "5.0", "5.1", "5.2", "6.0", "7.0", "7.1", "8.0"}:
                     cfg.setdefault("important_dirs", [dict(d) for d in DEFAULT_IMPORTANT_DIRS])
                     imp_list = cfg.get("important_dirs")
                     if isinstance(imp_list, list):
@@ -815,6 +815,7 @@ SETTINGS_SECTIONS: dict[str, tuple[str, ...]] = {
         "deep_hash_reuse_ast",
         "unslop_auto_on_forensic",
         "graphify_timeout_seconds",
+        "dynamic_agent_discovery",
     ),
     "security": (
         "dlp_enabled",
@@ -859,6 +860,8 @@ SETTINGS_SECTIONS: dict[str, tuple[str, ...]] = {
         "radar_min_stars",
         "radar_ignored_repos",
         "radar_custom_blocked_terms",
+        "radar_ecosystems",
+        "radar_install_mirror_agents",
     ),
     "ui": (
         "ui_language",
@@ -870,6 +873,7 @@ SETTINGS_SECTIONS: dict[str, tuple[str, ...]] = {
         "web_auto_shutdown_on_close",
         "web_app_window_mode",
         "desktop_notifications_enabled",
+        "auto_redirect_synthesis",
     ),
 }
 
@@ -893,6 +897,8 @@ _SETTINGS_BOOL_KEYS = frozenset(
         "web_auto_shutdown_on_close",
         "web_app_window_mode",
         "desktop_notifications_enabled",
+        "dynamic_agent_discovery",
+        "auto_redirect_synthesis",
     }
 )
 _SETTINGS_INT_RANGES: dict[str, tuple[int, int]] = {
@@ -937,6 +943,14 @@ _SETTINGS_STR_LISTS: dict[str, tuple[int, bool, bool]] = {
     "dlp_allowlist_paths": (200, False, False),
     "radar_custom_blocked_terms": (200, True, False),
 }
+VALID_RADAR_ECOSYSTEMS = frozenset(
+    {"antigravity", "claude-code", "codex", "gemini-cli", "cursor", "windsurf", "opencode", "mcp", "dev-cli"}
+)
+VALID_MIRROR_AGENTS = frozenset({"antigravity", "claude-code", "codex"})
+_SETTINGS_ENUM_LISTS: dict[str, tuple[frozenset[str], int, bool]] = {
+    "radar_ecosystems": (VALID_RADAR_ECOSYSTEMS, 12, False),
+    "radar_install_mirror_agents": (VALID_MIRROR_AGENTS, 6, False),
+}
 
 
 def _default_settings_map() -> dict[str, Any]:
@@ -951,6 +965,7 @@ def _default_settings_map() -> dict[str, Any]:
         "deep_hash_reuse_ast": True,
         "unslop_auto_on_forensic": True,
         "graphify_timeout_seconds": 180,
+        "dynamic_agent_discovery": True,
         # security
         "dlp_enabled": True,
         "dlp_scan_test_fixtures": True,
@@ -989,6 +1004,8 @@ def _default_settings_map() -> dict[str, Any]:
         "radar_min_stars": 10,
         "radar_ignored_repos": [],
         "radar_custom_blocked_terms": [],
+        "radar_ecosystems": ["antigravity", "claude-code", "codex", "mcp", "dev-cli"],
+        "radar_install_mirror_agents": ["antigravity"],
         # ui
         "ui_language": "fr",
         "ui_default_palette": "teal",
@@ -999,6 +1016,7 @@ def _default_settings_map() -> dict[str, Any]:
         "web_auto_shutdown_on_close": True,
         "web_app_window_mode": True,
         "desktop_notifications_enabled": True,
+        "auto_redirect_synthesis": True,
     }
 
 
@@ -1041,6 +1059,13 @@ def _normalize_loaded_settings(cfg: dict[str, Any]) -> None:
                 continue
             cleaned.append(item.lower() if lower_case else item)
         cfg[lk] = (sorted(set(cleaned)) if lk != "cleanup_exclude_paths" else cleaned)[:max_items]
+    for ek, (allowed, max_items, allow_empty) in _SETTINGS_ENUM_LISTS.items():
+        raw = cfg.get(ek)
+        if not isinstance(raw, list):
+            cfg[ek] = list(defaults[ek])
+            continue
+        cleaned_e = list(dict.fromkeys(s for x in raw if isinstance(x, str) and (s := x.strip().lower()) in allowed))[:max_items]
+        cfg[ek] = cleaned_e if (cleaned_e or allow_empty) else list(defaults[ek])
     env_var = cfg.get("github_token_env_var", defaults["github_token_env_var"])
     env_s = env_var.strip() if isinstance(env_var, str) else ""
     cfg["github_token_env_var"] = env_s if RE_ENV_VAR_NAME.fullmatch(env_s) else defaults["github_token_env_var"]
@@ -1114,6 +1139,21 @@ def update_config_validated(patch: dict[str, Any]) -> tuple[dict[str, Any], list
                 items.append(s.lower() if lower_case else s)
             if not bad:
                 updates[key] = (sorted(set(items)) if key != "cleanup_exclude_paths" else items)[:max_items]
+        elif key in _SETTINGS_ENUM_LISTS:
+            allowed, max_items, allow_empty = _SETTINGS_ENUM_LISTS[key]
+            if not isinstance(val, list) or not all(isinstance(x, str) for x in val):
+                errors.append(f"{key} must be a list of strings")
+                continue
+            cleaned_e = list(dict.fromkeys(x.strip().lower() for x in val if x.strip()))
+            bad_vals = [x for x in cleaned_e if x not in allowed]
+            if bad_vals:
+                errors.append(f"{key} contains unsupported values: {', '.join(bad_vals)} (allowed: {', '.join(sorted(allowed))})")
+            elif not cleaned_e and not allow_empty:
+                errors.append(f"{key} must contain at least one value")
+            elif len(cleaned_e) > max_items:
+                errors.append(f"{key} must contain at most {max_items} values")
+            else:
+                updates[key] = cleaned_e
         elif key == "github_token_env_var":
             s = val.strip() if isinstance(val, str) else ""
             if not RE_ENV_VAR_NAME.fullmatch(s):

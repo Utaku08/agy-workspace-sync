@@ -1,6 +1,12 @@
-"""agy_sync v8.0.0 — Modular 0-token workspace forensic & toolchain package."""
+"""agy_sync v9.0.0 — Modular 0-token workspace forensic & toolchain package."""
 from __future__ import annotations
 
+from .agent_discovery import (
+    audit_install_parity,
+    discover_coding_agents,
+    discover_dynamic_project_roots,
+    discover_installed_plugins_and_skills,
+)
 from .audit_log import (
     anonymize_for_llm,
     export_audit_logs,
@@ -89,6 +95,7 @@ __all__ = [
     "atomic_write",
     "audit_agent_docs_and_hygiene",
     "audit_important_directories",
+    "audit_install_parity",
     "audit_skills_and_plugins",
     "check_github_updates_parallel",
     "check_global_toolchain",
@@ -97,6 +104,9 @@ __all__ = [
     "compute_ui_score",
     "compute_workspace_health_score",
     "create_web_server",
+    "discover_coding_agents",
+    "discover_dynamic_project_roots",
+    "discover_installed_plugins_and_skills",
     "discover_linked_home_paths",
     "discover_projects",
     "execute_remediation",

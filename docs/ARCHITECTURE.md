@@ -1,4 +1,4 @@
-# Architecture — Agy-Workspace-Sync (`v8.2.0`)
+# Architecture — Agy-Workspace-Sync (`v9.0.0`)
 
 Agy-Workspace-Sync repose sur une architecture modulaire **100 % Python stdlib (`3.11–3.14+`)**, sans dépendance externe à l'exécution et sans cycle d'import (**DAG strict = `0` cycle**).
 
@@ -34,7 +34,8 @@ platform_compat
 | Module | Rôle principal |
 | --- | --- |
 | `platform_compat.py` | Abstraction Linux / Windows / macOS (`IS_WINDOWS`, verrous, exécution sans console, mode portable). |
-| `config.py` | Constantes (`VERSION = "8.2.0"`, `SCHEMA_VERSION = "8.0"`), chemins XDG/portables, écritures atomiques, validation de config (8 catégories). |
+| `agent_discovery.py` | Découverte dynamique de 12 agents IA, inventaire plugins/skills, racines dynamiques et `audit_install_parity()` (Source/CLI/`.pyz`/`.desktop`/`.deb`). |
+| `config.py` | Constantes (`VERSION = "9.0.0"`, `SCHEMA_VERSION = "9.0"`), chemins XDG/portables, écritures atomiques, validation de config (8 catégories). |
 | `security.py` | Scan DLP/secrets, masquage PII (`redact_secrets`), audits MCP/stockage, sauvegardes atomiques. |
 | `audit_log.py` | Journalisation interne structurée, requêtes `#logs`, exports `.md`/`.json`/`.jsonl`/`.txt`/`llm` anonymisés. |
 | `web_lifecycle.py` | `SSEBroker`, `pump_sse_stream` (détection EOF socket TCP), `AutoShutdownController`, `WebInstanceRegistry` (`web_instance.json` `0o600` + fallback Windows `tasklist`), `shutdown_signal_guard`. |

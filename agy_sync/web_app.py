@@ -8,16 +8,19 @@ import json
 import os
 import re
 import secrets
+import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
+from .agent_discovery import audit_install_parity, discover_coding_agents, discover_installed_plugins_and_skills
 from .audit_log import clear_audit_logs, export_audit_logs, query_audit_logs, record_audit_event
 from .cleaner import TIER_REVIEW, TIER_SAFE, TIER_SYSTEM_RO, CleanupItem, execute_cleanup, scan_cleanup_targets
 from .config import (
-    APP_AUDIT_LOG_PATH, CONFIG_PATH, PORTABLE_MODE, REPORT_JSON, VERSION, WorkspaceLock,
+    APP_AUDIT_LOG_PATH, APP_ROOT, CONFIG_PATH, PORTABLE_MODE, REPORT_JSON, VERSION, WorkspaceLock,
     atomic_write, capture_atomic_write, load_or_init_config, load_report_json, reset_config_to_defaults, update_config_validated,
 )
 from .dashboard import write_html_dashboard
@@ -134,6 +137,28 @@ def _prune_report_radar_repo(slug_low: str) -> None:
     if len(filtered) != len(recs):
         radar["recommendations"] = filtered
         radar["recommendations_count"] = len(filtered)
+        atomic_write(REPORT_JSON, json.dumps(report, indent=2, ensure_ascii=False) + "\n", private=True)
+
+
+def _mark_report_radar_installed(slug: str, res: dict[str, Any]) -> None:
+    report = load_report_json(REPORT_JSON)
+    if not isinstance(report, dict) or not report:
+        return
+    tc = report.get("toolchain")
+    radar = tc.get("radar") if isinstance(tc, dict) else None
+    recs = radar.get("recommendations") if isinstance(radar, dict) else None
+    if not isinstance(recs, list):
+        return
+    slug_low = slug.strip().lower()
+    changed = False
+    for r in recs:
+        if isinstance(r, dict) and str(r.get("full_name") or r.get("repo") or "").strip().lower() == slug_low:
+            r["installed"] = True
+            r["installed_version"] = res.get("version")
+            r["verified_path"] = res.get("verified_path")
+            r["installed_agents"] = list(res.get("installed_agents") or ["antigravity"])
+            changed = True
+    if changed:
         atomic_write(REPORT_JSON, json.dumps(report, indent=2, ensure_ascii=False) + "\n", private=True)
 
 
@@ -395,6 +420,9 @@ class _AgyRequestHandler(http.server.BaseHTTPRequestHandler):
         elif route == "/api/remediations":
             if self._check_api_token():
                 self._handle_remediations_get()
+        elif route == "/api/agents":
+            if self._check_api_token():
+                self._handle_agents_get()
         else:
             self._send_error_json(404, "Not found", "NOT_FOUND")
 
@@ -425,6 +453,8 @@ class _AgyRequestHandler(http.server.BaseHTTPRequestHandler):
             "/api/radar/ignore": self._handle_radar_ignore,
             "/api/radar/plan": self._handle_radar_plan,
             "/api/radar/install": self._handle_radar_install,
+            "/api/radar/quick-install": self._handle_radar_quick_install,
+            "/api/parity/sync": self._handle_parity_sync,
             "/api/updates": self._handle_updates,
             "/api/mcp/repair": self._handle_mcp_repair,
             "/api/logs/export": self._handle_logs_export,
@@ -792,7 +822,7 @@ class _AgyRequestHandler(http.server.BaseHTTPRequestHandler):
                         deep_hash=(mode == "forensic"),
                         radar=False,
                     )
-                    results, _, health_score, elapsed_s = execute_sync_run(
+                    results, tc_out, health_score, elapsed_s = execute_sync_run(
                         ns,
                         progress_cb=_progress_cb,
                         cancel_event=cancel_ev,
@@ -826,6 +856,7 @@ class _AgyRequestHandler(http.server.BaseHTTPRequestHandler):
                             "health_score": health_score,
                             "projects_count": len(results),
                             "elapsed_s": round(elapsed_s, 2),
+                            "synthesis": tc_out.get("last_run_synthesis") if isinstance(tc_out, dict) else None,
                         }
                     )
             except Exception as exc:
@@ -1083,8 +1114,107 @@ class _AgyRequestHandler(http.server.BaseHTTPRequestHandler):
                 "error": "" if ok else (detail or "Install failed"),
                 "verified_path": res.get("verified_path"),
                 "version": res.get("version"),
+                "installed_agents": res.get("installed_agents") or [],
             },
         )
+
+    def _handle_agents_get(self) -> None:
+        agents_info = discover_coding_agents()
+        inventory = discover_installed_plugins_and_skills(agents_info)
+        parity = audit_install_parity(APP_ROOT)
+        self._send_json(
+            200,
+            {
+                "ok": True,
+                "agents_info": agents_info,
+                "inventory": inventory,
+                "install_parity": parity,
+                **agents_info,
+                "plugins": inventory["plugins"],
+                "skills": inventory["skills"],
+                "plugins_count": inventory["plugins_count"],
+                "skills_count": inventory["skills_count"],
+                "by_agent": inventory["by_agent"],
+            },
+        )
+
+    def _handle_radar_quick_install(self, body: dict[str, Any]) -> None:
+        slug = _is_valid_slug(body.get("repo"))
+        if not slug:
+            self._send_error_json(422, "Invalid repository slug", "VALIDATION_ERROR")
+            return
+        dry_run = bool(body.get("dry_run", False))
+        raw_mirrors = body.get("mirror_agents")
+        mirror_agents: list[str] | None = None
+        if raw_mirrors is not None:
+            if not isinstance(raw_mirrors, list) or not all(isinstance(x, str) for x in raw_mirrors):
+                self._send_error_json(422, "mirror_agents must be a list of strings", "VALIDATION_ERROR")
+                return
+            allowed_m = {"antigravity", "claude-code", "codex"}
+            mirror_agents = [x.strip().lower() for x in raw_mirrors if x.strip().lower() in allowed_m]
+        try:
+            plan = inspect_radar_install_plan(self._find_radar_item(slug))
+        except Exception as exc:
+            self._send_error_json(500, f"Failed to inspect radar plan: {type(exc).__name__}", "RADAR_ERROR")
+            return
+        with self.app._state_lock:
+            self.app._radar_plans[slug.lower()] = plan
+        if not plan.get("supports_auto") or str(plan.get("strategy") or "") == "manual_only":
+            reason = redact_secrets(str(plan.get("notes") or f"Manual install required for {slug}"))
+            self._send_json(400, {"ok": False, "status": "manual_only", "repo": slug, "error": reason, "message": reason, "plan": plan})
+            return
+        self.app.sse_broker.publish({"type": "progress", "status": "running", "progress": 30, "message": f"Installation de {slug}...", "done": False})
+        plan_copy = dict(plan)
+        if mirror_agents is not None:
+            plan_copy["mirror_agents"] = mirror_agents
+        res = install_radar_tool(plan_copy, dry_run=dry_run)
+        status = str(res.get("status") or "failed")
+        detail = redact_secrets(str(res.get("message") or res.get("detail") or ""))
+        if status == "locked":
+            self._send_error_json(409, detail or "WorkspaceLock busy", "LOCK_BUSY")
+            return
+        if status == "ok" and not dry_run:
+            _mark_report_radar_installed(slug, res)
+        ok = status != "failed"
+        self.app.sse_broker.publish({"type": "done" if ok else "error", "status": "done" if ok else "error", "progress": 100, "message": detail or f"Quick-install ({slug}): {status}", "done": True})
+        self._send_json(
+            200 if ok else 400,
+            {
+                "ok": ok, "status": status, "repo": slug, "dry_run": dry_run,
+                "message": detail, "error": "" if ok else (detail or "Install failed"),
+                "verified_path": res.get("verified_path"), "version": res.get("version"),
+                "installed_agents": res.get("installed_agents") or [], "plan": plan,
+            },
+        )
+
+    def _handle_parity_sync(self, body: dict[str, Any]) -> None:
+        dry_run = bool(body.get("dry_run", False))
+        if dry_run:
+            self._send_json(200, {"ok": True, "status": "dry_run", "message": "Dry-run: no targets modified.", "install_parity": audit_install_parity(APP_ROOT)})
+            return
+        with WorkspaceLock("agy-workspace-sync") as lock:
+            if not lock.acquired:
+                self._send_error_json(409, "WorkspaceLock busy", "LOCK_BUSY")
+                return
+            sh_script = APP_ROOT / "scripts" / "linux" / "install_portable_desktop.sh"
+            py_builder = APP_ROOT / "scripts" / "build_portable_zip.py"
+            if not IS_WINDOWS and sh_script.is_file():
+                cmd = ["bash", str(sh_script)]
+            elif py_builder.is_file():
+                cmd = [sys.executable, str(py_builder)]
+            else:
+                self._send_json(200, {"ok": False, "status": "unsupported", "message": "No local parity sync script found.", "install_parity": audit_install_parity(APP_ROOT)})
+                return
+            try:
+                proc = subprocess.run(cmd, cwd=str(APP_ROOT), capture_output=True, text=True, timeout=90, check=False)
+            except Exception as exc:
+                self._send_error_json(500, redact_secrets(f"Parity sync failed: {type(exc).__name__}"), "PARITY_ERROR")
+                return
+        parity = audit_install_parity(APP_ROOT)
+        ok = proc.returncode == 0
+        msg = redact_secrets(((proc.stdout or proc.stderr).strip().splitlines() or ["Parity sync completed."])[-1][:240])
+        record_audit_event("INFO" if ok else "WARN", "web_app", "Parity sync finished", detail=msg, code="PARITY_SYNC")
+        self._send_json(200 if ok else 500, {"ok": ok, "status": "ok" if ok else "error", "message": msg, "install_parity": parity})
 
     def _handle_updates(self, body: dict[str, Any]) -> None:
         dry_run = bool(body.get("dry_run", False))

@@ -486,6 +486,68 @@ def process_project(
     }
 
 
+def _build_last_run_synthesis(
+    args: argparse.Namespace,
+    results: list[dict[str, Any]],
+    toolchain: dict[str, Any],
+    prev_report: dict[str, Any],
+    health_score: int,
+    started_at: str,
+    finished_at: str,
+    elapsed_s: float,
+) -> dict[str, Any]:
+    mode = "force" if getattr(args, "force", False) else ("forensic" if getattr(args, "forensic", False) else "quick")
+    cur_snap = {"generated_at": finished_at, "health_score": health_score, "toolchain": toolchain, "projects": results}
+    delta = compute_run_delta(prev_report, cur_snap) if prev_report else {}
+    files_scanned = sum(int(r.get("code_files") or 0) for r in results)
+    cache_hits = sum(int(r.get("cache_hits") or 0) for r in results)
+    projects_updated = sum(
+        1 for r in results if str((r.get("graph") or {}).get("action") or "") not in {"", "unchanged", "skipped", "cached"}
+    )
+    agents_disc = toolchain.get("agents_discovery") if isinstance(toolchain.get("agents_discovery"), dict) else {}
+    parity = toolchain.get("install_parity") if isinstance(toolchain.get("install_parity"), dict) else {}
+    sec_sum = toolchain.get("security_summary") if isinstance(toolchain.get("security_summary"), dict) else {}
+    outdated = parity.get("outdated_targets") if isinstance(parity.get("outdated_targets"), list) else []
+    dlp_total = int(sec_sum.get("dlp_findings_total") or 0)
+    dlp_crit = int(sec_sum.get("dlp_critical_total") or 0)
+    clean_mb = float(sec_sum.get("cleanable_cache_mb") or 0.0)
+    cycles = sum(int((r.get("graph") or {}).get("cycles") or 0) for r in results)
+    drift_cur = sum(int(r.get("doc_drift_count") or 0) for r in results)
+    top_actions: list[dict[str, str]] = []
+    if outdated:
+        top_actions.append({"id": "parity_sync", "label": f"Synchroniser {len(outdated)} cible(s) obsolète(s)", "severity": "warn", "action": "parity_sync"})
+    if dlp_total > 0:
+        top_actions.append({"id": "security_dlp", "label": f"{dlp_total} alerte(s) DLP ({dlp_crit} critique(s))", "severity": "critical" if dlp_crit else "warn", "action": "open_security"})
+    if clean_mb >= 100.0:
+        top_actions.append({"id": "cleaner", "label": f"{clean_mb:.0f} Mo de caches nettoyables", "severity": "info", "action": "open_cleaner"})
+    if cycles > 0:
+        top_actions.append({"id": "cycles", "label": f"{cycles} cycle(s) d'import détecté(s)", "severity": "warn", "action": "open_projects"})
+    if drift_cur > 0:
+        top_actions.append({"id": "doc_drift", "label": f"{drift_cur} référence(s) doc en dérive", "severity": "info", "action": "open_projects"})
+    return {
+        "mode": mode,
+        "started_at": started_at,
+        "finished_at": finished_at,
+        "elapsed_s": round(elapsed_s, 2),
+        "projects_total": len(results),
+        "projects_updated": projects_updated,
+        "files_scanned": files_scanned,
+        "cache_hits": cache_hits,
+        "cache_misses": max(0, files_scanned - cache_hits),
+        "health_before": delta.get("health_prev"),
+        "health_after": health_score,
+        "health_delta": delta.get("health_delta"),
+        "drift_delta": delta.get("drift_delta"),
+        "warn_delta": delta.get("warnings_delta"),
+        "new_warnings": list((delta.get("warnings_new") or [])[:15]),
+        "resolved_warnings": list((delta.get("warnings_resolved") or [])[:15]),
+        "agents_detected_count": int(agents_disc.get("detected_count") or 0),
+        "plugins_count": int(agents_disc.get("plugins_count") or 0),
+        "skills_count": int(agents_disc.get("skills_count") or toolchain.get("skills_count") or 0),
+        "top_actions": top_actions[:5],
+    }
+
+
 def execute_sync_run(
     args: argparse.Namespace,
     *,
@@ -493,6 +555,8 @@ def execute_sync_run(
     cancel_event: threading.Event | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any], int, float]:
     t_start = time.monotonic()
+    started_at_iso = datetime.now(timezone.utc).isoformat()
+    prev_report_snap = load_report_json(REPORT_JSON) if REPORT_JSON.is_file() else {}
     cfg = load_or_init_config(args.root)
     projects = discover_projects(cfg, filter_name=args.project)
     installed_skills = get_installed_skill_names_fast()
@@ -676,8 +740,24 @@ def execute_sync_run(
     finally:
         _clear_progress()
 
+    toolchain.setdefault("agents_discovery", {})
+    toolchain.setdefault("install_parity", {})
     health_score = compute_workspace_health_score(results, toolchain)
+    total_s = time.monotonic() - t_start
+    finished_at_iso = datetime.now(timezone.utc).isoformat()
+    synthesis = _build_last_run_synthesis(
+        args, results, toolchain, prev_report_snap, health_score, started_at_iso, finished_at_iso, total_s
+    )
+    toolchain["last_run_synthesis"] = synthesis
     write_global_report(results, toolchain, health_score, dry_run=eff_dry_run)
+    if not eff_dry_run and REPORT_JSON.is_file():
+        try:
+            rep = json.loads(REPORT_JSON.read_text(encoding="utf-8"))
+            if isinstance(rep, dict):
+                rep["last_run_synthesis"] = synthesis
+                atomic_write(REPORT_JSON, json.dumps(rep, indent=2, ensure_ascii=False) + "\n", dry_run=False, private=True)
+        except Exception:
+            pass
 
     export_html = getattr(args, "export_html", None)
     if export_html:
@@ -690,7 +770,6 @@ def execute_sync_run(
         )
         toolchain["html_report_path"] = str(out_path)
 
-    total_s = time.monotonic() - t_start
     return results, toolchain, health_score, total_s
 
 

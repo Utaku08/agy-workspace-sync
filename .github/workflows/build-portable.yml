@@ -129,6 +129,22 @@ jobs:
         run: |
           python scripts/build_portable_linux.py --pyinstaller --out dist/agy-workspace-sync-linux-x64
 
+      - name: Build native Debian/Ubuntu/Linux Mint .deb package
+        run: |
+          python scripts/build_deb.py --out-dir dist
+
+      - name: Verify .deb package metadata and contents
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          debs=(dist/agy-workspace-sync_*-1_all.deb)
+          if (( ${#debs[@]} != 1 )); then
+            echo "Expected exactly 1 .deb in dist/, found ${#debs[@]}" >&2
+            exit 1
+          fi
+          dpkg-deb --info "${debs[0]}"
+          dpkg-deb --contents "${debs[0]}"
+
       - name: Smoke-test Linux artifacts
         run: |
           ./dist/agy-workspace-sync-linux-portable.pyz --portable --selftest
@@ -145,6 +161,8 @@ jobs:
             dist/agy-workspace-sync-linux-portable.pyz.sha256
             dist/agy-workspace-sync-linux-x64
             dist/agy-workspace-sync-linux-x64.sha256
+            dist/agy-workspace-sync_*-1_all.deb
+            dist/agy-workspace-sync_*-1_all.deb.sha256
 
   publish-release:
     name: Publish GitHub Release
@@ -179,6 +197,7 @@ jobs:
             agy-workspace-sync-v*-windows-portable.zip
             agy-workspace-sync-linux-portable.pyz
             agy-workspace-sync-linux-x64
+            agy-workspace-sync_*-1_all.deb
           )
           binaries=()
           for f in "${candidates[@]}"; do
@@ -203,6 +222,7 @@ jobs:
           | **Windows (direct)** | \`Agy-Workspace-Sync.exe\` | Exécutable autonome PyInstaller (sans Python requis, zéro UAC). |
           | **Linux (recommandé)** | \`agy-workspace-sync-linux-portable.pyz\` | Zipapp portable Python 3.11–3.14+ stdlib-only. |
           | **Linux (binaire)** | \`agy-workspace-sync-linux-x64\` | Binaire autonome x86_64 PyInstaller. |
+          | **Linux (.deb)** | \`agy-workspace-sync_${TAG#v}-1_all.deb\` | Paquet natif Debian/Ubuntu/Linux Mint (\`sudo dpkg -i ...\`). |
           | **Intégrité** | \`SHA256SUMS\` | Empreintes SHA-256 unifiées pour tous les artefacts ci-dessus. |
 
           ### Vérification SHA-256

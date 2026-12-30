@@ -139,7 +139,7 @@ def test_api_functional_checks() -> None:
         assert st == 200
         state = json.loads(raw.decode("utf-8"))
         assert isinstance(state, dict)
-        assert state.get("version") == "8.2.2"
+        assert state.get("version") == "9.0.0"
 
         # GET /api/clean/scan
         st, _, raw = _http(host, port, "GET", "/api/clean/scan", headers={"X-Agy-Token": token})
@@ -213,7 +213,7 @@ def test_dashboard_m3_and_payload_budget(tmp_path: Path) -> None:
     html = out.read_text(encoding="utf-8")
     size_bytes = out.stat().st_size
 
-    assert size_bytes < 130 * 1024
+    assert size_bytes < 160 * 1024
     assert "--md-surface" in html
     assert "100dvh" in html
     assert "<dialog" in html

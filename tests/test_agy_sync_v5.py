@@ -25,8 +25,8 @@ from agy_sync import cleaner, config, menu, radar, reports, security, toolchain,
 
 
 def test_version_and_schema_single_source_of_truth() -> None:
-    assert config.VERSION == "8.2.2"
-    assert config.SCHEMA_VERSION == "8.0"
+    assert config.VERSION == "9.0.0"
+    assert config.SCHEMA_VERSION == "9.0"
     assert cli.VERSION == config.VERSION
     assert cli.SCHEMA_VERSION == config.SCHEMA_VERSION
 

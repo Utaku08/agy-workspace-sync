@@ -4,7 +4,7 @@
   <p><strong>Centre de contrôle local, forensique 0-Token & maintenance PC/Dev — sans dépendance externe.</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-8.2.0-0B57D0?style=flat-square" alt="Version 8.2.0" />
+    <img src="https://img.shields.io/badge/version-9.0.0-0B57D0?style=flat-square" alt="Version 9.0.0" />
     <img src="https://img.shields.io/badge/python-3.11%E2%80%933.14%20stdlib--only-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11-3.14 stdlib-only" />
     <img src="https://img.shields.io/badge/IA-0--Token%20AST-146C2E?style=flat-square" alt="0-Token AST" />
     <img src="https://img.shields.io/badge/OS-Linux%20%26%20Windows%20Portable-444746?style=flat-square" alt="Linux & Windows Portable" />
@@ -75,9 +75,11 @@ Corrections ciblées et non destructives avec sauvegarde préalable :
 - Signalement et resynchronisation **Doc-Drift**.
 - Entretien **SQLite WAL**.
 
-### 8. Paramètres complets (8 catégories validées) & Gestionnaire Toolchain/Skills
-- Configuration validée côté serveur (`schema_version = "8.0"`) en **8 catégories**.
-- Suivi et vérification de la toolchain de développement et des skills (`graphify`, `agy-fast`, `context-mode`, `unslop-anything`, `adb`, `rg`, `fd`, `uv`).
+### 8. Découverte Multi-Agents, Synthèse Post-Scan & Parité (v9.0.0)
+- **Découverte dynamique multi-codeurs** (`agy_sync/agent_discovery.py`) : détecte **12 agents IA** (`Antigravity`, `Gemini CLI`, `Claude Code`, `Codex CLI`, `Cursor`, `Windsurf`, `OpenCode`, `Cline`, `Roo Code`, `Continue`, `Aider`, `VS Code Copilot`), recense tous les plugins/skills installés et vérifie la parité (`Source`, `CLI`, `.pyz`, `.desktop`, `.deb`).
+- **Radar 1-clic `Installer`** : prévisualisation `dry_run` puis installation vérifiée avec mise en miroir optionnelle des skills (`--radar-install`, `POST /api/radar/quick-install`).
+- **Vue Synthèse Post-Scan (`#synthesis`)** : ouverture automatique après `Sync rapide` / `Audit profond` (ratio cache SHA-256, delta santé, drift/alertes, projets modifiés).
+- **Paramètres validés** (`schema_version = "9.0"`) en **8 catégories** + suivi toolchain (`graphify`, `agy-fast`, `context-mode`, `unslop-anything`, `adb`, `rg`, `fd`, `uv`).
 
 ---
 
@@ -98,6 +100,17 @@ python3 agy_workspace_sync.py --menu
 # 3. Auto-test sans effet de bord
 python3 agy_workspace_sync.py --selftest
 ```
+Pour installer le paquet natif Debian/Ubuntu/Linux Mint (`.deb`) :
+```bash
+python3 scripts/build_deb.py --out-dir dist
+sudo apt install ./dist/agy-workspace-sync_9.0.0-1_all.deb
+```
+Pour synchroniser toutes les installations locales sans `sudo` (Source ↔ CLI ↔ `.pyz` ↔ `.desktop`) :
+```bash
+bash scripts/linux/sync_all_installs.sh
+agy-sync --parity-check
+agy-sync --agents
+```
 Pour l'icône bureau auto-mise à jour (`.pyz` local) :
 ```bash
 bash scripts/linux/install_portable_desktop.sh
@@ -106,7 +119,7 @@ Le lanceur `~/.local/bin/agy-sync-portable-live` se synchronise automatiquement 
 
 ### Windows
 Trois options au choix (sans droits administrateur / zéro UAC) :
-1. **Releases GitHub (recommandé)** : téléchargez `agy-workspace-sync-v8.2.0-windows-portable.zip` (contient `Agy-Workspace-Sync.exe` + `.portable`) ou directement `Agy-Workspace-Sync.exe`.
+1. **Releases GitHub (recommandé)** : téléchargez `agy-workspace-sync-v9.0.0-windows-portable.zip` (contient `Agy-Workspace-Sync.exe` + `.portable`) ou directement `Agy-Workspace-Sync.exe`.
 2. **ZIP Standalone Python embarqué** (zéro installation) : générez ou ouvrez l'archive standalone et double-cliquez sur `Lancer-Agy-Workspace-Sync.vbs` (sans fenêtre console).
 3. **Script PowerShell local** :
    ```powershell

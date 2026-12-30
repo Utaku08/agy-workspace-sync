@@ -17,7 +17,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from .agent_discovery import (
+    audit_install_parity,
+    discover_coding_agents,
+    discover_dynamic_project_roots,
+    discover_installed_plugins_and_skills,
+)
 from .config import (
+    APP_ROOT,
     CACHE_DIR,
     DEFAULT_IMPORTANT_DIRS,
     DEFAULT_SKILL_PACKS,
@@ -999,6 +1006,8 @@ def check_global_toolchain(
         "github_rate_limit": {},
         "health_breakdown": [],
         "toolchain_health_score": 100,
+        "agents_discovery": {},
+        "install_parity": {},
     }
 
     if UPDATER_STATUS_PATH.is_file():
@@ -1126,7 +1135,14 @@ def check_global_toolchain(
                 cm["quick_check"] = f"error: {type(exc).__name__}"
         return cm
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as tpool:
+    def _probe_agents_discovery() -> dict[str, Any]:
+        if not bool(cfg.get("dynamic_agent_discovery", True)):
+            return {"enabled": False, "agents": {}, "detected_agents": [], "detected_count": 0, "plugins": [], "skills": [], "dynamic_roots": []}
+        ai = discover_coding_agents()
+        inv = discover_installed_plugins_and_skills(ai)
+        return {"enabled": True, **ai, **inv, "dynamic_roots": discover_dynamic_project_roots(cfg)}
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as tpool:
         fut_g = tpool.submit(_probe_graphify)
         fut_a = tpool.submit(_probe_agy_fast)
         fut_s = tpool.submit(audit_skills_and_plugins, skill_packs_cfg)
@@ -1137,6 +1153,8 @@ def check_global_toolchain(
         fut_node = tpool.submit(_probe_node_runtime)
         fut_adb = tpool.submit(_probe_adb)
         fut_cm = tpool.submit(_probe_context_mode)
+        fut_agents = tpool.submit(_probe_agents_discovery)
+        fut_parity = tpool.submit(audit_install_parity, APP_ROOT)
         fut_vers = {
             t: tpool.submit(_probe_cli_version, binaries_detail[t]["path"])
             for t in ("uv", "fd", "rg")
@@ -1153,6 +1171,8 @@ def check_global_toolchain(
         node_info = fut_node.result()
         adb_info = fut_adb.result()
         cm_info = fut_cm.result()
+        health["agents_discovery"] = fut_agents.result()
+        health["install_parity"] = fut_parity.result()
         cli_vers = {t: f.result() for t, f in fut_vers.items()}
 
     health["node_info"] = node_info

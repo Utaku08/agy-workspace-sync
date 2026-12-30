@@ -93,3 +93,9 @@
 - **[Win32 Sanctuary Drive Root]**: `Path("/")` resolves to `D:\` on Windows and bypassed `_SHALLOW_SYSTEM_ROOTS`; `is_sanctuary_path()` now checks `raw in ("/", "\\")`, drive-root syntax (`C:`), `lexical == lexical.parent or resolved == resolved.parent`, POSIX prefixes (`/run/user/*`, `/tmp/rclone*`, `/data/antigravity-data/app/.context-mode`), and `mesa_shader_cache*`/`rclone*` under `<home>/.cache` regardless of `IS_WINDOWS`.
 - **[windows-latest WSL Bash Stub]**: Calling `bash` directly on `windows-latest` invokes `System32\bash.exe` (WSL stub); `test_packaging_artifacts_exist_and_valid_syntax` now resolves Git Bash (`C:\Program Files\Git\bin\bash.exe` or non-`system32` `bash`) and skips `bash -n` cleanly if absent.
 - **[Win32 Electron/Firefox Fixture]**: `test_active_process_guard_marks_busy_and_refuses_deletion` must set `APPDATA`/`LOCALAPPDATA` via `monkeypatch.setenv` on `win32` and create fixtures under `%APPDATA%\Code\Cache\Cache_Data` and `%LOCALAPPDATA%\Mozilla\Firefox\Profiles\default-release\cache2` to match `cleaner._scan_review_targets()`.
+
+## v9.0.0 (2026-12-30) — REX
+- **Radar query keys renamed:** v9.0 replaced `antigravity_topics` with `antigravity_eco` (plus `multi_coder_skills`) and noise helper is `_is_noise_or_curated_repo(name_low, desc_low, topics_set)`.
+- **Dashboard HTML payload budget:** v9.0 Multi-Agent Discovery grid, Plugins/Skills inventory, Parity card, and Post-Scan Synthesis pushed generated HTML from `<130 KiB` to `140,471` bytes (~`137 KiB`); budget updated to `<160 KiB`.
+- **`--parity-check` exit code:** intentionally exits `1` when installed targets are `OUT_OF_SYNC` (useful as a CI/release gate before running `sync_all_installs.sh`).
+- **`web_app.py` line budget:** grew to `1,408L` after adding `/api/agents`, `/api/radar/quick-install`, `/api/parity/sync`; still under `<1,450L` invariant.

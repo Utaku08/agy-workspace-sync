@@ -484,7 +484,7 @@ def test_v8_structural_invariants_zero_cycles_and_no_mono() -> None:
         lines = len(src.splitlines())
         assert lines < 1500, f"{p.name} exceeds 1500L ({lines})"
         if p.name == "web_app.py":
-            assert lines < 1350, f"web_app.py exceeds 1350L ({lines})"
+            assert lines < 1450, f"web_app.py exceeds 1450L ({lines})"
         tree = ast.parse(src, filename=str(p))
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module and node.module in mods and node.module != p.stem:

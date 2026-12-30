@@ -63,7 +63,7 @@ TAG="v${VERSION}"; DIST_DIR="${REPO_ROOT}/dist"
 SUMS_FILE="${DIST_DIR}/SHA256SUMS"; SUMS_ASC="${DIST_DIR}/SHA256SUMS.asc"; HAS_GPG=0
 
 scope_checksums() {
-    python3 -c 'import hashlib,sys;from pathlib import Path;d,v=Path(sys.argv[1]),sys.argv[2];fs=[p for p in [d/n for n in("agy-workspace-sync-linux-portable.pyz","agy-workspace-sync-linux-x64","Agy-Workspace-Sync.exe")]+sorted(d.glob(f"agy-workspace-sync-v{v}-*.zip")) if p.is_file()];fs or sys.exit(f"No v{v} artifacts in {d}");(d/"SHA256SUMS").write_text("\n".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}" for p in fs)+"\n","utf-8");print(f"Wrote SHA256SUMS ({len(fs)} v{v} artifact(s))")' "$DIST_DIR" "$VERSION"
+    python3 -c 'import hashlib,sys;from pathlib import Path;d,v=Path(sys.argv[1]),sys.argv[2];fs=[p for p in [d/n for n in("agy-workspace-sync-linux-portable.pyz","agy-workspace-sync-linux-x64","Agy-Workspace-Sync.exe")]+sorted(d.glob(f"agy-workspace-sync-v{v}-*.zip"))+sorted(d.glob(f"agy-workspace-sync_{v}-*.deb")) if p.is_file()];fs or sys.exit(f"No v{v} artifacts in {d}");(d/"SHA256SUMS").write_text("\n".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}" for p in fs)+"\n","utf-8");print(f"Wrote SHA256SUMS ({len(fs)} v{v} artifact(s))")' "$DIST_DIR" "$VERSION"
     (cd "$DIST_DIR" && sha256sum -c SHA256SUMS)
 }
 
@@ -110,11 +110,13 @@ if ((CLEAN_OLD_DIST)); then log "Block A: Cleaning older v* zips from dist/"; cl
 if ((SKIP_BUILD)); then
     log "Block A: Skipped (--skip-build)"
 else
-    log "Block A: Local portable builds & desktop launcher sync"
-    if [[ -f scripts/linux/install_portable_desktop.sh && -w "${HOME}" && -n "${DISPLAY:-}" ]]; then
+    log "Block A: Local portable builds, native .deb & desktop launcher sync"
+    if [[ -f scripts/linux/sync_all_installs.sh && -w "${HOME}" ]]; then
+        run bash scripts/linux/sync_all_installs.sh || warn "Parity sync skipped (non-fatal)."
+    elif [[ -f scripts/linux/install_portable_desktop.sh && -w "${HOME}" && -n "${DISPLAY:-}" ]]; then
         run bash scripts/linux/install_portable_desktop.sh || warn "Desktop launcher install skipped (non-fatal)."
     else
-        warn "Headless/non-writable HOME detected; skipping install_portable_desktop.sh."
+        warn "Headless/non-writable HOME detected; skipping user install parity sync."
     fi
     LAUNCHER="${HOME}/.local/bin/agy-sync-portable-live"
     if [[ -x "$LAUNCHER" ]]; then
@@ -123,6 +125,11 @@ else
         run python3 scripts/build_portable_linux.py --out "${DIST_DIR}/agy-workspace-sync-linux-portable.pyz"
         run python3 scripts/build_portable_zip.py --portable-marker --include-pyz
         run python3 scripts/build_windows_standalone.py
+    fi
+    if [[ -f scripts/build_deb.py ]] && command -v dpkg-deb >/dev/null 2>&1; then
+        run python3 scripts/build_deb.py --out-dir "$DIST_DIR"
+    else
+        warn "dpkg-deb not found; skipping native .deb build."
     fi
     if ((DRY_RUN)); then
         printf '[DRY-RUN] Generate and verify %s (v%s artifacts only)\n' "$SUMS_FILE" "$VERSION"
@@ -255,8 +262,11 @@ python3 -c 'import sys,zipfile;ns=set(zipfile.ZipFile(sys.argv[1]).namelist());m
 scope_checksums
 upload_files=()
 standalone_zip="${DIST_DIR}/agy-workspace-sync-${TAG}-windows-standalone.zip"
+deb_pkg="${DIST_DIR}/agy-workspace-sync_${VERSION}-1_all.deb"
 [[ -f "$standalone_zip" ]] && upload_files+=("$standalone_zip")
 [[ -f "${standalone_zip}.sha256" ]] && upload_files+=("${standalone_zip}.sha256")
+[[ -f "$deb_pkg" ]] && upload_files+=("$deb_pkg")
+[[ -f "${deb_pkg}.sha256" ]] && upload_files+=("${deb_pkg}.sha256")
 [[ -f "$SUMS_ASC" ]] && upload_files+=("$SUMS_ASC")
 if ((${#upload_files[@]} > 0)); then gh release upload "$TAG" "${upload_files[@]}" --clobber; fi
 log "RELEASE COMPLETE: ${TAG} (${REPO})"

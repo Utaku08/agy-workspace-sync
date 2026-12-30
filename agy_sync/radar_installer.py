@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from .agent_discovery import discover_coding_agents
 from .config import CONFIG_MOD as _cfg
 from .platform_compat import (
     IS_WINDOWS,
@@ -41,6 +42,7 @@ from .updater import (
 )
 
 STRATEGY_SKILL = "antigravity_skill"
+STRATEGY_AGENT_SKILL = "agent_skill"
 STRATEGY_PLUGIN = "antigravity_plugin"
 STRATEGY_MCP = "mcp_server"
 STRATEGY_CLI = "cli_binary"
@@ -565,14 +567,21 @@ def inspect_radar_install_plan(repo_item: dict[str, Any]) -> dict[str, Any]:
         if isinstance(e, dict) and e.get("name")
     }
     entries_low = {k.lower(): (k, v) for k, v in entries.items()}
+    category = str(repo_item.get("category") or "")
+    hint_strat = str(repo_item.get("install_strategy") or "").strip().lower()
+    skill_strategy = (
+        STRATEGY_AGENT_SKILL
+        if (category == "Agent Skill" or hint_strat == STRATEGY_AGENT_SKILL)
+        else STRATEGY_SKILL
+    )
 
-    # 1. antigravity_skill
+    # 1. antigravity_skill / agent_skill
     if "skill.md" in entries_low and entries_low["skill.md"][1] == "file":
         skill_name = repo_name if _cfg.RE_SAFE_SKILL_NAME.match(repo_name) else "radar-skill"
         return _make_plan(
             repo=slug,
             html_url=html_url,
-            strategy=STRATEGY_SKILL,
+            strategy=skill_strategy,
             method="github_skill_tarball",
             command_preview=f"sync GitHub tarball {slug} -> ~/.gemini/config/skills/{skill_name}",
             target_path=str(_cfg.HOME / ".gemini" / "config" / "skills" / skill_name),
@@ -588,7 +597,7 @@ def inspect_radar_install_plan(repo_item: dict[str, Any]) -> dict[str, Any]:
             return _make_plan(
                 repo=slug,
                 html_url=html_url,
-                strategy=STRATEGY_SKILL,
+                strategy=skill_strategy,
                 method="github_skill_tarball",
                 command_preview=f"sync {len(skill_names)} skill(s) from {slug}/skills -> ~/.gemini/config/skills/",
                 target_path=str(_cfg.HOME / ".gemini" / "config" / "skills"),
@@ -610,15 +619,12 @@ def inspect_radar_install_plan(repo_item: dict[str, Any]) -> dict[str, Any]:
     pkg_keywords = [str(k).lower() for k in (pkg_data.get("keywords") or []) if isinstance(k, str)]
     pkg_desc_low = str(pkg_data.get("description") or "").lower()
 
-    category = str(repo_item.get("category") or "")
-    hint_strat = str(repo_item.get("install_strategy") or "")
-
     # 2. antigravity_plugin
     is_ag_plugin = bool(
         pkg_name
         and (
             category == "Antigravity Plugin"
-            or hint_strat == "plugin"
+            or hint_strat in {"plugin", STRATEGY_PLUGIN}
             or "antigravity" in pkg_data
             or "antigravity" in pkg_name
             or any("antigravity" in kw for kw in pkg_keywords)
@@ -675,7 +681,7 @@ def inspect_radar_install_plan(repo_item: dict[str, Any]) -> dict[str, Any]:
     node_has_mcp = "@modelcontextprotocol/sdk" in pkg_deps
 
     # 3. mcp_server
-    is_mcp = category == "MCP Server" or hint_strat == "mcp" or py_has_mcp or node_has_mcp
+    is_mcp = category == "MCP Server" or hint_strat in {"mcp", STRATEGY_MCP} or py_has_mcp or node_has_mcp
     if is_mcp:
         server_name = repo_name if _SAFE_IDENT_RE.match(repo_name) else "mcp-server"
         mcp_cfg = _mcp_config_path()
@@ -955,13 +961,45 @@ def _install_skill(plan: dict[str, Any]) -> dict[str, Any]:
                 link_path = ag_skills_dir / ndir.name
                 if link_path.is_symlink():
                     link_path.unlink(missing_ok=True)
-            return {"status": "failed", "detail": msg, "verified_path": None, "version": ref_tag}
+            return {"status": "failed", "detail": msg, "verified_path": None, "version": ref_tag, "installed_agents": []}
+
+        installed_agents = ["antigravity"]
+        raw_mirrors = plan.get("mirror_agents")
+        if not isinstance(raw_mirrors, list):
+            try:
+                raw_mirrors = _cfg.load_or_init_config([]).get("radar_install_mirror_agents")
+            except Exception:
+                raw_mirrors = ["antigravity"]
+        want_mirrors = {str(a).strip().lower() for a in (raw_mirrors or []) if isinstance(a, str)}
+        extra_targets = (
+            ("claude-code", _cfg.HOME / ".claude", _cfg.HOME / ".claude" / "skills"),
+            ("codex", _cfg.HOME / ".codex", _cfg.HOME / ".codex" / "skills"),
+        )
+        if want_mirrors & {"claude-code", "codex"}:
+            agents_map = discover_coding_agents().get("agents", {})
+            for aid, agent_root, skills_dst in extra_targets:
+                if aid not in want_mirrors or not (agents_map.get(aid) or {}).get("installed") or not agent_root.is_dir():
+                    continue
+                try:
+                    skills_dst.mkdir(parents=True, exist_ok=True)
+                    mirrored_any = False
+                    for sname in updated:
+                        dst = skills_dst / sname
+                        if dst.exists() or _is_link_or_junction(dst):
+                            continue
+                        link_or_copy_dir(cfg_skills_dir / sname, dst)
+                        mirrored_any = True
+                    if mirrored_any:
+                        installed_agents.append(aid)
+                except OSError:
+                    continue
 
         return {
             "status": "ok",
             "detail": msg,
             "verified_path": str(cfg_skills_dir / updated[0]) if len(updated) == 1 else str(cfg_skills_dir),
             "version": ref_tag,
+            "installed_agents": installed_agents,
         }
 
 
@@ -1149,7 +1187,7 @@ def _install_mcp(plan: dict[str, Any]) -> dict[str, Any]:
 
 def _execute_plan(plan: dict[str, Any]) -> dict[str, Any]:
     strategy = str(plan.get("strategy") or STRATEGY_MANUAL)
-    if strategy == STRATEGY_SKILL:
+    if strategy in {STRATEGY_SKILL, STRATEGY_AGENT_SKILL}:
         return _install_skill(plan)
     if strategy == STRATEGY_PLUGIN:
         return _install_package_cli_or_plugin(plan)
@@ -1167,35 +1205,43 @@ def _execute_plan(plan: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _fmt_result(
+    status: str,
+    detail: str,
+    verified_path: str | None = None,
+    version: str | None = None,
+    installed_agents: list[str] | None = None,
+) -> dict[str, Any]:
+    clean = redact_secrets(str(detail or ""))
+    return {
+        "status": str(status or "failed"),
+        "detail": clean,
+        "message": clean,
+        "verified_path": verified_path,
+        "version": version,
+        "installed_agents": list(installed_agents) if installed_agents is not None else [],
+    }
+
+
 def install_radar_tool(plan: dict[str, Any], dry_run: bool = False) -> dict[str, Any]:
     """Execute a verified radar install plan under WorkspaceLock with rollback & updates.log."""
     if not isinstance(plan, dict) or not _is_valid_slug(str(plan.get("repo") or "")):
-        return {
-            "status": "failed",
-            "detail": "invalid install plan or repository slug",
-            "verified_path": None,
-            "version": None,
-        }
+        return _fmt_result("failed", "invalid install plan or repository slug")
 
     strategy = str(plan.get("strategy") or STRATEGY_MANUAL)
     repo = str(plan["repo"])
     if not plan.get("supports_auto") or strategy == STRATEGY_MANUAL:
-        res = {
-            "status": "manual_only",
-            "detail": str(plan.get("notes") or f"Inspect manually: {plan.get('html_url', '')}"),
-            "verified_path": None,
-            "version": None,
-        }
+        res = _fmt_result("manual_only", str(plan.get("notes") or f"Inspect manually: {plan.get('html_url', '')}"))
         _append_updates_log(f"[RADAR-INSTALL:MANUAL_ONLY] {repo}: {res['detail']}")
         return res
 
     if dry_run:
-        return {
-            "status": "dry_run",
-            "detail": f"would run [{strategy}] {plan.get('command_preview') or repo}",
-            "verified_path": str(plan.get("target_path") or "") or None,
-            "version": plan.get("release_tag"),
-        }
+        return _fmt_result(
+            "dry_run",
+            f"would run [{strategy}] {plan.get('command_preview') or repo}",
+            verified_path=str(plan.get("target_path") or "") or None,
+            version=plan.get("release_tag"),
+        )
 
     same_pid_lock = os.environ.get("AGY_SYNC_LOCK_HELD") == str(os.getpid())
     if same_pid_lock:
@@ -1203,32 +1249,30 @@ def install_radar_tool(plan: dict[str, Any], dry_run: bool = False) -> dict[str,
     else:
         with _cfg.WorkspaceLock("agy-workspace-sync") as lock:
             if not lock.acquired:
-                res = {
-                    "status": "locked",
-                    "detail": "WorkspaceLock busy — retry after active agy-workspace-sync run completes",
-                    "verified_path": None,
-                    "version": None,
-                }
                 _append_updates_log(f"[RADAR-INSTALL:LOCKED] {repo} ({strategy})")
-                return res
+                return _fmt_result("locked", "WorkspaceLock busy — retry after active agy-workspace-sync run completes")
             res = _execute_plan(plan)
 
-    if res.get("status") == "ok":
+    status = str(res.get("status") or "failed")
+    if status == "ok":
         try:
             _cfg.RADAR_CACHE_PATH.unlink(missing_ok=True)
         except OSError:
             pass
 
-    _append_updates_log(f"[RADAR-INSTALL:{str(res.get('status') or 'error').upper()}] {repo} ({strategy}): {res.get('detail', '')}")
-    return {
-        "status": str(res.get("status") or "failed"),
-        "detail": redact_secrets(str(res.get("detail") or "")),
-        "verified_path": res.get("verified_path"),
-        "version": res.get("version"),
-    }
+    _append_updates_log(f"[RADAR-INSTALL:{status.upper()}] {repo} ({strategy}): {res.get('detail', '')}")
+    agents = res.get("installed_agents") or (["antigravity"] if status == "ok" else [])
+    return _fmt_result(
+        status,
+        str(res.get("detail") or ""),
+        verified_path=res.get("verified_path"),
+        version=res.get("version"),
+        installed_agents=agents,
+    )
 
 
 __all__ = [
+    "STRATEGY_AGENT_SKILL",
     "STRATEGY_CLI",
     "STRATEGY_MANUAL",
     "STRATEGY_MCP",

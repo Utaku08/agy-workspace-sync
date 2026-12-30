@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""agy-workspace-sync v5.2.0 — Thin CLI Entrypoint (delegates to modular `agy_sync/` package).
+"""agy-workspace-sync v9.0.0 — Thin CLI Entrypoint (delegates to modular `agy_sync/` package).
 
 Modules:
 - `agy_sync.config`          : constants, regexes, schema 5.2 config, atomic I/O, run_cmd, SemVer, WorkspaceLock
@@ -31,6 +31,12 @@ if not getattr(sys, "frozen", False):
     if _LIB_DIR not in sys.path:
         sys.path.insert(0, _LIB_DIR)
 
+from agy_sync.agent_discovery import (  # noqa: E402, F401
+    audit_install_parity,
+    discover_coding_agents,
+    discover_dynamic_project_roots,
+    discover_installed_plugins_and_skills,
+)
 from agy_sync.audit_log import (  # noqa: E402, F401
     anonymize_for_llm,
     export_audit_logs,
@@ -247,7 +253,7 @@ def run_selftest() -> int:
                 has_dead_link = False
 
         cfg = load_or_init_config([root])
-        assert cfg["schema_version"] == SCHEMA_VERSION == "8.0"
+        assert cfg["schema_version"] == SCHEMA_VERSION == "9.0"
         assert DEFAULT_GITHUB_REPOS.get("wrappli") == "arikw/wrappli"
         assert "wrappli" in DEFAULT_SKILL_PACKS and DEFAULT_SKILL_PACKS["wrappli"]["repo"] == "arikw/wrappli"
         cfg["important_dirs"] = [{"path": str(diag_dir), "label": "diag", "expect_in_path": False, "check_json": True}]
@@ -483,6 +489,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--verbose", action="store_true", help="Inclure les entrees DEBUG/verbose dans --logs-export")
     parser.add_argument("--no-anonymize", action="store_true", help="Desactiver l'anonymisation PII dans --logs-export")
     parser.add_argument("--remediate-list", action="store_true", help="Lister les remediations internes disponibles (lecture seule)")
+    parser.add_argument("--parity-check", action="store_true", help="Verifier la parite entre Source, CLI installee, Portable .pyz, .desktop et .deb")
+    parser.add_argument("--agents", action="store_true", help="Afficher les agents codeurs IA detectes, plugins et skills installes")
     parser.add_argument("--dry-run", action="store_true", help="Simuler sans rien ecrire ni modifier")
     parser.add_argument("--json", action="store_true", help="Afficher le rapport brut JSON sur stdout")
     parser.add_argument("--portable", action="store_true", help="Mode portable autonome (.agy-portable/{config,cache} a cote de l'application)")
@@ -531,6 +539,37 @@ def main(argv: list[str] | None = None) -> int:
             sys.stdout.write(content)
             if content and not content.endswith("\n"):
                 sys.stdout.write("\n")
+        return 0
+
+    if args.parity_check:
+        parity = audit_install_parity(APP_ROOT)
+        if args.json:
+            print(json.dumps({"version": VERSION, "install_parity": parity}, indent=2, ensure_ascii=False))
+            return 0 if parity.get("in_sync") else 1
+        print(c(f"Agy-Workspace-Sync v{VERSION} - Parite des installations", "1;36"))
+        for key, info in (parity.get("targets") or {}).items():
+            st = str(info.get("status") or "missing")
+            col = "32" if st == "synced" else ("33" if st == "outdated" else "90")
+            ver = f"v{info['version']}" if info.get("version") else "-"
+            print(f"  [{c(st.upper().ljust(8), col)}] {key:<18} {ver:<9} {info.get('path') or '-'}")
+        print(f"  Global: {'IN_SYNC' if parity.get('in_sync') else 'OUT_OF_SYNC'}")
+        return 0 if parity.get("in_sync") else 1
+
+    if args.agents:
+        agents_info = discover_coding_agents()
+        inventory = discover_installed_plugins_and_skills(agents_info)
+        if args.json:
+            print(json.dumps({"version": VERSION, **agents_info, **inventory}, indent=2, ensure_ascii=False))
+            return 0
+        print(c(f"Agy-Workspace-Sync v{VERSION} - Agents IA ({agents_info.get('detected_count', 0)} detecte(s))", "1;36"))
+        by_ag = inventory.get("by_agent") or {}
+        for aid, ag in (agents_info.get("agents") or {}).items():
+            inst = bool(ag.get("installed"))
+            badge = c("INSTALLE", "32") if inst else c("ABSENT  ", "90")
+            cnts = by_ag.get(aid) or {}
+            extra = f" | {cnts.get('plugins', 0)} plugin(s), {cnts.get('skills', 0)} skill(s)" if inst else ""
+            print(f"  [{badge}] {ag.get('name', aid):<20}{extra}")
+        print(f"  Total inventaire : {inventory.get('plugins_count', 0)} plugin(s), {inventory.get('skills_count', 0)} skill(s)")
         return 0
 
     if args.remediate_list:

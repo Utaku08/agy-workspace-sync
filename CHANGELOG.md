@@ -2,6 +2,14 @@
 
 Toutes les évolutions notables d'**Agy-Workspace-Sync** sont documentées ici (format SemVer).
 
+## [9.0.0] - 2026-12-30
+### Ajouté
+- **Découverte multi-agents (`agy_sync/agent_discovery.py`)** : détection de 12 codeurs IA, inventaire unifié plugins/skills, racines projets dynamiques et audit de parité (`Source`, `CLI`, `Portable .pyz`, `.desktop`, `.deb`).
+- **Radar v9.0 & bouton 1-clic `Installer`** : catégorie `Agent Skill`, filtrage anti-bruit (`awesome-*`, démos 0 étoile, doublons), miroir non destructif des skills, endpoint `POST /api/radar/quick-install` et filtre `Installables uniquement`.
+- **Vue Synthèse Post-Scan (`#synthesis`)** : auto-ouverture après scan (`auto_redirect_synthesis`), ratio cache SHA-256, delta santé/drift/alertes et projets signalés.
+- **Paquet natif `.deb` & Parity Sync** : `scripts/build_deb.py` (`dpkg-deb --build --root-owner-group`), `scripts/linux/sync_all_installs.sh` (zéro `sudo`), flags CLI `--parity-check` et `--agents`, intégration CI `.github/workflows/build-portable.yml` et `scripts/release.sh`.
+- Schéma de configuration `SCHEMA_VERSION = "9.0"` (migration auto depuis `"8.0"`).
+
 ## [8.2.2] - 2026-12-29
 ### Corrigé
 - `.github/workflows/build-portable.yml` : ajout explicite de `GH_REPO` / `--repo` (sans checkout dans `publish-release`), `GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}`, `set -euo pipefail`, et filtrage `-f` des binaires/sommes avant `sha256sum` et `gh release`.

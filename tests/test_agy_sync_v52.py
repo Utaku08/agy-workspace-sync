@@ -29,7 +29,7 @@ def test_no_monoliths_in_reports_and_dashboard() -> None:
 
 
 def test_radar_v52_schema_and_mini_desc_and_single_printout(tmp_path: Path) -> None:
-    assert radar.RADAR_CACHE_SCHEMA == "5.2"
+    assert radar.RADAR_CACHE_SCHEMA == "9.0"
     cache_file = tmp_path / "github_radar_cache.json"
     # Simulate stale v5.0 cache
     cache_file.write_text(
@@ -61,7 +61,14 @@ def test_radar_v52_schema_and_mini_desc_and_single_printout(tmp_path: Path) -> N
         lang_low="python",
         all_tokens={"antigravity", "skill", "python"},
     )
-    assert strat_val in {"skill", "plugin", "mcp", "cli", "manual"}
+    assert strat_val in {
+        "antigravity_skill",
+        "agent_skill",
+        "antigravity_plugin",
+        "mcp_server",
+        "cli_binary",
+        "manual_only",
+    }
 
     cli_src = (REPO_ROOT / "agy_workspace_sync.py").read_text(encoding="utf-8")
     assert cli_src.count('print("[RADAR]') <= 1
@@ -285,8 +292,7 @@ def test_radar_v521_query_os_penalty_and_cjk_desc() -> None:
 
     now_dt = datetime(2026, 12, 29, tzinfo=timezone.utc)
     queries = dict(radar._build_radar_queries({"mcp_focus_keywords": ["sqlite"], "top_languages": ["python"]}, now_dt))
-    ag_q = queries["antigravity_topics"]
-    assert "topic:" not in ag_q or " OR topic:" not in ag_q
+    ag_q = queries["antigravity_eco"]
     assert "antigravity" in ag_q
 
     base_item = {

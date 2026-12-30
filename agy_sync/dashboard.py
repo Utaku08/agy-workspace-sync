@@ -264,6 +264,7 @@ _CFG_SCHEMA: dict[str, tuple[tuple[Any, ...], ...]] = {
         ("int", "graphify_timeout_seconds", "Timeout Graphify", "Durée maximale d'exécution par projet.", None, 15, 3600, "", "s"),
         ("bool", "deep_hash_reuse_ast", "Réutiliser le cache AST par hash", "Accélère les analyses répétées."),
         ("bool", "unslop_auto_on_forensic", "Exécuter unslop en audit profond", "Active le contrôle UI automatiquement."),
+        ("bool", "dynamic_agent_discovery", "Découverte dynamique des agents IA", "Détecte les codeurs IA, plugins, skills et racines projets."),
         ("list", "excluded_dirs_extra", "Dossiers exclus (1 par ligne)", "Noms simples sans slash (ex: build_tmp)."),
     ),
     "security": (
@@ -305,6 +306,8 @@ _CFG_SCHEMA: dict[str, tuple[tuple[Any, ...], ...]] = {
         ("int", "radar_cache_ttl_seconds", "Durée cache Radar", "Temps de conservation du cache local.", None, 60, 604800, "", "s"),
         ("int", "radar_max_results", "Nombre maximal de résultats", "Cartes affichées dans la grille.", None, 1, 50, "", "dépôts"),
         ("int", "radar_min_stars", "Nombre minimal d'étoiles", "Filtre qualité des dépôts GitHub.", None, 0, 100000, "", "étoiles"),
+        ("list", "radar_ecosystems", "Écosystèmes Radar (1 par ligne)", "Valeurs : antigravity, claude-code, codex, gemini-cli, cursor, windsurf, opencode, mcp, dev-cli."),
+        ("list", "radar_install_mirror_agents", "Agents miroir à l'installation (1 par ligne)", "Valeurs : antigravity, claude-code, codex."),
         ("list", "radar_custom_blocked_terms", "Termes bloqués personnalisés (1 par ligne)", "Exclut les dépôts correspondants."),
     ),
     "ui": (
@@ -316,6 +319,7 @@ _CFG_SCHEMA: dict[str, tuple[tuple[Any, ...], ...]] = {
         ("bool", "web_auto_open_browser", "Ouvrir le navigateur automatiquement", "Lance l'URL locale au démarrage."),
         ("bool", "web_auto_shutdown_on_close", "Fermer automatiquement le serveur à la fermeture de la fenêtre", "Arrête le processus local dès que la fenêtre est fermée."),
         ("bool", "web_app_window_mode", "Mode fenêtre application", "Ouvre Chromium en mode --app si présent."),
+        ("bool", "auto_redirect_synthesis", "Ouvrir la Synthèse en fin d'analyse", "Bascule automatiquement vers la vue Synthèse après un scan."),
         ("bool", "desktop_notifications_enabled", "Notifications bureau", "Affiche une alerte en fin de tâche."),
     ),
 }
@@ -397,8 +401,217 @@ def _build_about_section() -> str:
         '</dl></article><article class="m3-card"><h3>Spécifications techniques</h3><dl class="about-dl">'
         f'<dt>Version</dt><dd><code>v{esc(_cfg.VERSION)}</code></dd><dt>Environnement</dt><dd>{esc(_os_label())} ({esc(mode_lbl)})</dd>'
         '<dt>Architecture</dt><dd>Python stdlib, 0 dépendance externe</dd>'
-        '<dt>Raccourcis</dt><dd><kbd>1</kbd> à <kbd>8</kbd> vues, <kbd>/</kbd> recherche, <kbd>t</kbd> thème, <kbd>Échap</kbd> fermer</dd>'
+        '<dt>Raccourcis</dt><dd><kbd>1</kbd> à <kbd>9</kbd> vues, <kbd>/</kbd> recherche, <kbd>t</kbd> thème, <kbd>Échap</kbd> fermer</dd>'
         '</dl></article></div></section>'
+    )
+
+
+_AGENT_LABELS: tuple[tuple[str, str], ...] = (
+    ("antigravity", "Google Antigravity"),
+    ("gemini-cli", "Gemini CLI"),
+    ("claude-code", "Claude Code"),
+    ("codex", "OpenAI Codex CLI"),
+    ("cursor", "Cursor"),
+    ("windsurf", "Windsurf"),
+    ("opencode", "OpenCode"),
+    ("cline", "Cline"),
+    ("roo-code", "Roo Code"),
+    ("aider", "Aider"),
+    ("vscode-copilot", "VS Code Copilot"),
+    ("continue", "Continue"),
+)
+_PARITY_LABELS: tuple[tuple[str, str], ...] = (
+    ("source", "Source"),
+    ("user_cli", "CLI ~/.local/bin/agy-sync"),
+    ("portable_pyz", "Portable .pyz"),
+    ("desktop_shortcut", "Lanceur .desktop"),
+    ("system_deb", "Paquet .deb"),
+)
+
+
+def _build_toolchain_section(
+    toolchain: dict[str, Any],
+    mcp_status: str,
+    mcp_html: str,
+    dlp_total: int,
+    dlp_html: str,
+    toolchain_actions_html: str,
+    live_mode: bool,
+) -> str:
+    esc = _esc
+    ad = toolchain.get("agents_discovery") if isinstance(toolchain.get("agents_discovery"), dict) else {}
+    ag_map = ad.get("agents") if isinstance(ad.get("agents"), dict) else {}
+    by_ag = ad.get("by_agent") if isinstance(ad.get("by_agent"), dict) else {}
+    plugins = [p for p in (ad.get("plugins") or []) if isinstance(p, dict)]
+    skills = [s for s in (ad.get("skills") or []) if isinstance(s, dict)]
+    parity = toolchain.get("install_parity") if isinstance(toolchain.get("install_parity"), dict) else {}
+
+    ordered_ids = [aid for aid, _ in _AGENT_LABELS]
+    for k in ag_map:
+        if k not in ordered_ids:
+            ordered_ids.append(str(k))
+    label_map = dict(_AGENT_LABELS)
+    det_cnt = sum(1 for k in ordered_ids if isinstance(ag_map.get(k), dict) and ag_map[k].get("installed"))
+    tot_cnt = len(ag_map) if ag_map else len(_AGENT_LABELS)
+    tiles: list[str] = []
+    if ag_map:
+        sorted_ids = sorted(
+            [k for k in ordered_ids if isinstance(ag_map.get(k), dict)],
+            key=lambda k: (0 if ag_map[k].get("installed") else 1, 0 if k == "antigravity" else 1, k),
+        )
+        for aid in sorted_ids:
+            ag = ag_map[aid]
+            inst = bool(ag.get("installed"))
+            nm = str(ag.get("name") or label_map.get(aid, aid))
+            cnts = by_ag.get(aid) if isinstance(by_ag.get(aid), dict) else {}
+            pc, sc = int(cnts.get("plugins") or 0), int(cnts.get("skills") or 0)
+            bin_s = str(ag.get("binary") or "")
+            ver_txt = str(ag.get("version") or (Path(bin_s).name if bin_s else "-"))
+            paths = list(ag.get("config_paths") or []) + list(ag.get("skill_dirs") or []) + list(ag.get("mcp_configs") or [])
+            uniq_p = list(dict.fromkeys(str(p) for p in paths if p))[:2]
+            p_html = "".join(f"<code>{esc(p)}</code>" for p in uniq_p) or '<span class="muted">Aucun chemin détecté</span>'
+            tiles.append(
+                f'<div class="agent-tile {"is-inst" if inst else "is-abs"}">'
+                f'<div class="agent-top"><strong>{esc(nm)}</strong>'
+                f'<span class="pill {"ok" if inst else "muted"}">{"Installé" if inst else "Absent"}</span></div>'
+                f'<div class="muted num">{esc(ver_txt)} | {pc} plugin(s), {sc} skill(s)</div>'
+                f'<div class="agent-paths">{p_html}</div></div>'
+            )
+    agents_grid_html = f'<div id="agents-grid" class="agents-grid">{"".join(tiles) if tiles else "<p class=\"muted\">Aucun agent IA sondé lors de cette analyse.</p>"}</div>'
+
+    inv_rows: list[str] = []
+    for p in plugins:
+        aid, pnm = str(p.get("agent") or "other"), str(p.get("name") or "?")
+        pver, psrc = str(p.get("version") or ""), str(p.get("source") or "")
+        ppath, pst = str(p.get("path") or ""), str(p.get("status") or "active")
+        extra = ('<span class="pill ok">MCP</span>' if p.get("has_mcp") else "") + ('<span class="pill err">lien cassé</span>' if pst == "broken_symlink" else "")
+        blob = f"{pnm} {aid} {pver} {psrc} {ppath} plugin".lower()
+        inv_rows.append(
+            f'<li class="inv-row" data-agent="{esc(aid)}" data-search="{esc(blob)}"><div class="inv-main">'
+            f'<span class="pill primary">Plugin</span><strong>{esc(pnm)}</strong><span class="tag">{esc(aid)}</span>'
+            f'{f"<span class=\"tag\">{esc(pver)}</span>" if pver else ""}{f"<span class=\"tag\">{esc(psrc)}</span>" if psrc else ""}{extra}</div>'
+            f'<code class="inv-path">{esc(ppath)}</code></li>'
+        )
+    for s in skills:
+        aid, snm = str(s.get("agent") or "other"), str(s.get("name") or "?")
+        spack, spath = str(s.get("pack") or ""), str(s.get("path") or "")
+        extra = ('<span class="pill ok">miroir</span>' if s.get("is_mirrored") else "") + ('<span class="tag">symlink</span>' if s.get("symlink_target") else "")
+        blob = f"{snm} {aid} {spack} {spath} skill".lower()
+        inv_rows.append(
+            f'<li class="inv-row" data-agent="{esc(aid)}" data-search="{esc(blob)}"><div class="inv-main">'
+            f'<span class="pill tertiary">Skill</span><strong>{esc(snm)}</strong><span class="tag">{esc(aid)}</span>'
+            f'{f"<span class=\"tag\">{esc(spack)}</span>" if spack else ""}{extra}</div>'
+            f'<code class="inv-path">{esc(spath)}</code></li>'
+        )
+    inv_chips = "".join(
+        f'<button type="button" class="m3-chip inv-flt" data-inv-agent="{v}" aria-pressed="{"true" if v == "all" else "false"}">{lbl}</button>'
+        for v, lbl in (("all", "Tous"), ("antigravity", "Antigravity"), ("claude-code", "Claude Code"), ("codex", "Codex"), ("other", "Autres"))
+    )
+
+    p_targets = parity.get("targets") if isinstance(parity.get("targets"), dict) else {}
+    outdated = list(parity.get("outdated_targets") or [])
+    if not p_targets:
+        p_badge_cls, p_badge_txt = "muted", "Non mesuré"
+    elif outdated:
+        p_badge_cls, p_badge_txt = "warn", f"{len(outdated)} obsolète(s)"
+    else:
+        p_badge_cls, p_badge_txt = "ok", "Synchronisé"
+    st_lbl_map = {"synced": ("Synchronisé", "ok"), "outdated": ("Obsolète", "warn"), "missing": ("Absent", "muted")}
+    p_lis: list[str] = []
+    for tkey, tlbl in _PARITY_LABELS:
+        ti = p_targets.get(tkey) if isinstance(p_targets.get(tkey), dict) else {}
+        tst = str(ti.get("status") or "missing")
+        slbl, scls = st_lbl_map.get(tst, (tst, "muted"))
+        tver = f'v{ti["version"]}' if ti.get("version") else "-"
+        tpath = str(ti.get("path") or "-")
+        p_lis.append(
+            f'<li class="parity-row"><div class="parity-meta"><span class="pill {scls}">{esc(slbl)}</span>'
+            f'<strong>{esc(tlbl)}</strong><span class="tag num">{esc(tver)}</span></div><code class="inv-path">{esc(tpath)}</code></li>'
+        )
+    p_btn_html = (
+        f'<button type="button" id="parity-sync-btn" class="m3-btn {"m3-btn-filled" if outdated else "m3-btn-tonal"} m3-btn-sm" data-live-act="parity-sync">Synchroniser Portable &amp; Installé</button>'
+        if live_mode
+        else f'<button type="button" class="m3-btn m3-btn-outlined m3-btn-sm copy-btn" data-copy="bash scripts/linux/install_portable_desktop.sh" data-toast="Commande copiée" data-label="Copier commande sync">{_ICONS["copy"]}<span>Copier commande sync</span></button>'
+    )
+    return (
+        f'<section id="toolchain" class="view" aria-labelledby="tc-h"><div class="sec-head"><h2 id="tc-h">Outils &amp; Agents</h2><div class="sec-actions">{toolchain_actions_html}</div></div>'
+        f'<article class="m3-card" id="agents-eco-card"><div class="card-head"><h3>Écosystème Codeurs IA Détectés</h3><span id="agents-det-cnt" class="pill primary num">{det_cnt} / {tot_cnt} détecté(s)</span></div>{agents_grid_html}</article>'
+        f'<article class="m3-card" id="inv-card"><div class="card-head"><h3>Plugins &amp; Skills Installés</h3><span id="inv-cnt" class="pill primary num">{len(plugins)} plugin(s), {len(skills)} skill(s)</span></div>'
+        f'<div class="toolbar"><label class="sr-only" for="inv-q">Rechercher plugins et skills</label><input type="search" id="inv-q" class="logs-search" placeholder="Filtrer par nom, agent, pack ou chemin" autocomplete="off"><div class="flt-group" role="group" aria-label="Filtrer par agent">{inv_chips}</div></div>'
+        f'<ul id="inv-list" class="inv-list">{"".join(inv_rows)}</ul><p id="inv-empty" class="muted empty-msg"{" hidden" if inv_rows else ""}>Aucun plugin ou skill ne correspond au filtre.</p></article>'
+        f'<div class="two-col"><article class="m3-card" id="parity-card"><div class="card-head"><h3>Parité Portable / Installé / .deb</h3><span id="parity-badge" class="pill {p_badge_cls}">{esc(p_badge_txt)}</span></div>'
+        f'<ul id="parity-list" class="parity-list">{"".join(p_lis)}</ul><div class="card-foot">{p_btn_html}</div></article>'
+        f'<article class="m3-card"><h3>MCP ({esc(mcp_status)})</h3>{mcp_html}</article>'
+        f'<article class="m3-card"><h3>Alertes DLP ({esc(dlp_total)} réelle(s))</h3>{dlp_html}</article></div></section>'
+    )
+
+
+def _build_synthesis_section(toolchain: dict[str, Any], results: list[dict[str, Any]]) -> str:
+    esc = _esc
+    synth = toolchain.get("last_run_synthesis") if isinstance(toolchain.get("last_run_synthesis"), dict) else {}
+    mode_map = {"quick": "Sync rapide", "forensic": "Audit profond", "force": "Analyse forcée"}
+    if not synth:
+        body = '<article class="m3-card"><p class="muted">Aucune synthèse enregistrée. Lancez Sync rapide ou Audit profond pour générer le récapitulatif.</p></article>'
+        meta = "En attente"
+    else:
+        m_lbl = mode_map.get(str(synth.get("mode") or "quick"), str(synth.get("mode") or "quick"))
+        el_s = float(synth.get("elapsed_s") or 0.0)
+        p_tot, p_upd = int(synth.get("projects_total") or len(results)), int(synth.get("projects_updated") or 0)
+        f_sc = int(synth.get("files_scanned") or 0)
+        hits, misses = int(synth.get("cache_hits") or 0), int(synth.get("cache_misses") or 0)
+        c_ratio = f"{round((hits * 100) / (hits + misses))}%" if (hits + misses) > 0 else "N/A"
+        hb, ha = synth.get("health_before"), synth.get("health_after")
+        hs_pair = f"{hb if hb is not None else '-'} -> {ha if ha is not None else '-'}"
+        sec_sum = toolchain.get("security_summary") if isinstance(toolchain.get("security_summary"), dict) else {}
+        dlp_tot = int(sec_sum.get("dlp_findings_total") or 0)
+        meta = f"{m_lbl} | {el_s:.1f}s"
+        actions = [a for a in (synth.get("top_actions") or []) if isinstance(a, dict)]
+        act_lis = "".join(
+            f'<li class="synth-row"><span>{esc(a.get("label") or a.get("id") or "")}</span>'
+            f'<span class="pill {"err" if a.get("severity") == "critical" else ("warn" if a.get("severity") == "warn" else "primary")}">{esc(a.get("severity") or "info")}</span></li>'
+            for a in actions[:8]
+        ) or '<li class="muted">Aucune action prioritaire.</li>'
+        nw, rw = len(synth.get("new_warnings") or []), len(synth.get("resolved_warnings") or [])
+        flagged: list[str] = []
+        for r in results:
+            if not isinstance(r, dict):
+                continue
+            g = r.get("graph") if isinstance(r.get("graph"), dict) else {}
+            w_c = len(r.get("warnings") or [])
+            d_c = int(r.get("doc_drift_count") or 0)
+            dlp_c, _ = _proj_dlp_counts(r)
+            cyc_c = len(g.get("cycles")) if isinstance(g.get("cycles"), list) else int(g.get("cycles") or 0)
+            act_s = str(g.get("action") or "")
+            changed = act_s not in {"", "unchanged", "skipped", "cached"}
+            if changed or w_c or d_c or dlp_c or cyc_c:
+                pills = "".join([
+                    f'<span class="pill primary">{esc(act_s)}</span>' if changed else "",
+                    f'<span class="pill warn">{w_c} warn</span>' if w_c else "",
+                    f'<span class="pill err">{dlp_c} DLP</span>' if dlp_c else "",
+                    f'<span class="pill muted">{d_c} drift</span>' if d_c else "",
+                    f'<span class="pill warn">{cyc_c} cycle(s)</span>' if cyc_c else "",
+                ])
+                flagged.append(f'<li class="synth-row"><strong>{esc(r.get("name") or "?")}</strong><div class="chip-row">{pills}</div></li>')
+            if len(flagged) >= 12:
+                break
+        body = (
+            '<div class="kpi-grid">'
+            f'<div class="m3-card"><div class="kpi-label">Mode &amp; Durée</div><div class="kpi-val">{esc(m_lbl)}</div><div class="kpi-sub"><span class="num">{el_s:.2f}s</span></div></div>'
+            f'<div class="m3-card"><div class="kpi-label">Projets mis à jour</div><div class="kpi-val">{p_upd} / {p_tot}</div><div class="kpi-sub"><span class="num">{f_sc} fichier(s) scanné(s)</span></div></div>'
+            f'<div class="m3-card"><div class="kpi-label">Cache SHA-256</div><div class="kpi-val">{esc(c_ratio)}</div><div class="kpi-sub"><span class="num">{hits} hits / {misses} misses</span></div></div>'
+            f'<div class="m3-card"><div class="kpi-label">Score de santé</div><div class="kpi-val">{esc(hs_pair)}</div><div class="kpi-sub">{_delta_pill(synth.get("health_delta"))}</div></div>'
+            f'<div class="m3-card"><div class="kpi-label">Drift / Warn / DLP</div><div class="kpi-val {"err" if dlp_tot else "ok"}">{dlp_tot} DLP</div><div class="kpi-sub">{_delta_pill(synth.get("drift_delta"), invert=True)}{_delta_pill(synth.get("warn_delta"), invert=True)}</div></div>'
+            f'<div class="m3-card"><div class="kpi-label">Écosystème IA</div><div class="kpi-val">{int(synth.get("agents_detected_count") or 0)} agent(s)</div><div class="kpi-sub"><span class="num">{int(synth.get("plugins_count") or 0)} plugin(s), {int(synth.get("skills_count") or 0)} skill(s)</span></div></div></div>'
+            '<div class="two-col">'
+            f'<article class="m3-card"><h3>Actions &amp; Évolution</h3><p class="muted num">Alertes : +{nw} nouvelle(s), -{rw} résolue(s)</p><ul class="synth-list">{act_lis}</ul></article>'
+            f'<article class="m3-card"><h3>Projets modifiés ou signalés</h3><ul class="synth-list">{"".join(flagged) or "<li class=\"muted\">Aucun projet modifié ou signalé.</li>"}</ul></article></div>'
+        )
+    return (
+        f'<section id="synthesis" class="view" aria-labelledby="synth-h"><div class="sec-head"><h2 id="synth-h">Synthèse du scan</h2><span id="synth-meta" class="pill primary num">{esc(meta)}</span></div>'
+        f'<div id="synth-body">{body}</div>'
+        '<div class="card-foot"><a class="m3-btn m3-btn-filled" href="#projects" data-view-jump="projects">Voir Projets</a>'
+        '<a class="m3-btn m3-btn-tonal" href="#logs" data-view-jump="logs">Ouvrir Logs &amp; Remédiation</a>'
+        '<a class="m3-btn m3-btn-outlined" href="#overview" data-view-jump="overview">Retour Aperçu</a></div></section>'
     )
 
 
@@ -962,6 +1175,7 @@ def write_html_dashboard(
     strat_map = {
         "skill": ("Auto-Install Skill", "ok"),
         "antigravity_skill": ("Auto-Install Skill", "ok"),
+        "agent_skill": ("Auto-Install Agent Skill", "ok"),
         "plugin": ("Auto-Install Plugin", "ok"),
         "antigravity_plugin": ("Auto-Install Plugin", "ok"),
         "mcp": ("MCP", "primary"),
@@ -1002,20 +1216,32 @@ def write_html_dashboard(
             r_tags_list = list(rec.get("matched_stack") or rec.get("topics") or [])[:6]
             r_tags = "".join(f'<span class="tag">{esc(t)}</span>' for t in r_tags_list)
             rtpl_id = f"radar-tpl-{ridx}"
+            r_is_manual = r_strat_raw in {"manual", "manual_only"}
+            r_installed = bool(rec.get("installed"))
+            r_inst_pill = '<span class="pill ok radar-inst-pill">Installé</span>' if r_installed else ""
+            if r_is_manual:
+                r_primary_cta = ""
+            elif r_installed:
+                r_primary_cta = '<span class="pill ok radar-inst-badge">Installé</span>'
+            elif live_mode:
+                r_primary_cta = f'<button type="button" class="m3-btn m3-btn-filled m3-btn-sm" data-radar-quick-install="{esc(r_name)}">Installer</button>'
+            else:
+                r_primary_cta = f'<button type="button" class="m3-btn m3-btn-filled m3-btn-sm sheet-open" data-tpl="{rtpl_id}" data-sheet-title="{esc(r_name)}" data-radar-quick-install="{esc(r_name)}">Installer</button>'
             r_act_btns = (
                 f'<button type="button" class="m3-btn m3-btn-outlined m3-btn-sm" data-radar-ignore="{esc(r_name)}">Ignorer</button>'
                 f'<button type="button" class="m3-btn m3-btn-tonal m3-btn-sm" data-radar-plan="{esc(r_name)}">Inspecter</button>'
                 if live_mode
-                else f'<button type="button" class="m3-btn m3-btn-tonal m3-btn-sm sheet-open" data-tpl="{rtpl_id}" data-sheet-title="{esc(r_name)}">Aperçu install</button>'
+                else f'<button type="button" class="m3-btn m3-btn-tonal m3-btn-sm sheet-open" data-tpl="{rtpl_id}" data-sheet-title="{esc(r_name)}">Inspecter</button>'
             )
             radar_cards.append(
-                f'<article class="m3-card radar-card" data-cat="{esc(r_cat)}"><div class="radar-head">'
+                f'<article class="m3-card radar-card" data-cat="{esc(r_cat)}" data-installable="{"0" if r_is_manual else "1"}" data-installed="{"1" if r_installed else "0"}" data-repo="{esc(r_name)}"><div class="radar-head">'
                 f'<span class="pill {r_sc_cls} num">{esc(r_sc)}</span><span class="pill primary">{esc(r_cat)}</span>'
-                f'{r_strat_pill}{r_new_pill}<span class="muted num">{esc(r_stars)} étoiles</span></div>'
+                f'{r_strat_pill}{r_inst_pill}{r_new_pill}<span class="muted num">{esc(r_stars)} étoiles</span></div>'
                 f'<h3 class="radar-title">{esc(r_name)}</h3><p class="radar-desc"{r_title_attr}>{esc(r_desc_fr or "Aucune description fournie.")}</p>{r_orig_html}'
                 f'<div class="chip-row">{r_tags or "<span class=\"muted\">Aucun tag</span>"}</div>'
                 f'<div class="radar-actions">{r_link_html}<div class="radar-btns">{r_act_btns}'
-                f'<button type="button" class="m3-btn m3-btn-filled m3-btn-sm copy-btn" data-copy="{esc(r_install_cmd)}" data-toast="Commande copiée" data-label="Copy Install Command" aria-label="Copy install command for {esc(r_name)}">Copy Install Command</button></div></div></article>'
+                f'<button type="button" class="m3-btn m3-btn-outlined m3-btn-sm copy-btn" data-copy="{esc(r_install_cmd)}" data-toast="Commande copiée" data-label="Copier commande" data-copy-label="Copy Install Command" title="Copy Install Command" aria-label="Copy Install Command ({esc(r_name)})">Copier commande</button>'
+                f'{r_primary_cta}</div></div></article>'
             )
             sheet_templates.append(
                 f'<template id="{rtpl_id}"><div class="sheet-sec"><div class="radar-head">'
@@ -1032,18 +1258,23 @@ def write_html_dashboard(
         '<button type="button" class="m3-chip r-flt" data-rcat="all" aria-pressed="true">Tous</button>'
         '<button type="button" class="m3-chip r-flt" data-rcat="Antigravity Plugin" aria-pressed="false">Antigravity Plugin</button>'
         '<button type="button" class="m3-chip r-flt" data-rcat="Antigravity Skill" aria-pressed="false">Antigravity Skill</button>'
+        '<button type="button" class="m3-chip r-flt" data-rcat="Agent Skill" aria-pressed="false">Agent Skill</button>'
         '<button type="button" class="m3-chip r-flt" data-rcat="MCP Server" aria-pressed="false">MCP Server</button>'
         '<button type="button" class="m3-chip r-flt" data-rcat="Dev CLI" aria-pressed="false">Dev CLI</button></div>'
     )
+    r_only_inst_html = '<label class="chk-inline" for="radar-only-inst"><input type="checkbox" id="radar-only-inst"><span>Installables uniquement</span></label>'
     r_only_new_html = '<label class="chk-inline" for="radar-only-new"><input type="checkbox" id="radar-only-new"><span>Nouveaux uniquement</span></label>' if live_mode else ""
     radar_grid_html = f'<div class="radar-grid" id="radar-grid">{"".join(radar_cards)}</div><p id="radar-empty" class="muted empty-msg"{" hidden" if radar_cards else ""}>Aucun dépôt ne correspond à cette catégorie.</p>'
     meta_token_html = f'<meta name="agy-token" content="{esc(api_token)}">' if (live_mode and api_token) else ""
-    body_attrs = 'data-live="1"' if live_mode else 'data-live="0"'
+    auto_synth_attr = "1" if cfg_snap.get("auto_redirect_synthesis", True) else "0"
+    body_attrs = f'data-live="{"1" if live_mode else "0"}" data-auto-synth="{auto_synth_attr}"'
+    top_synth_btn = '<button type="button" class="m3-btn m3-btn-outlined m3-btn-sm" data-view-jump="synthesis" id="top-synth-btn">Synthèse</button>'
     top_sync_html = (
         '<button type="button" class="m3-btn m3-btn-tonal m3-btn-sm" data-live-act="sync-quick">Sync rapide</button>'
         '<button type="button" class="m3-btn m3-btn-filled m3-btn-sm" data-live-act="sync-deep">Audit profond</button>'
+        f'{top_synth_btn}'
         if live_mode
-        else '<button type="button" class="m3-btn m3-btn-outlined m3-btn-sm copy-btn" data-copy="~/.local/bin/agy-sync --force" data-toast="Commande copiée" data-label="Copier commande sync">Copier commande sync</button>'
+        else f'<button type="button" class="m3-btn m3-btn-outlined m3-btn-sm copy-btn" data-copy="~/.local/bin/agy-sync --force" data-toast="Commande copiée" data-label="Copier commande sync">Copier commande sync</button>{top_synth_btn}'
     )
     cleaner_actions_html = (
         '<button type="button" class="m3-btn m3-btn-filled m3-btn-sm" data-live-act="clean-scan">Scanner les caches</button>'
@@ -1051,6 +1282,7 @@ def write_html_dashboard(
         else f'<button type="button" class="m3-btn m3-btn-outlined m3-btn-sm copy-btn" data-copy="~/.local/bin/agy-sync --clean-caches" data-toast="Commande copiée" data-label="Copier commande nettoyage">{_ICONS["copy"]}<span>Copier commande nettoyage</span></button>'
     )
     toolchain_actions_html = (
+        '<button type="button" class="m3-btn m3-btn-tonal m3-btn-sm" data-live-act="agents-refresh">Actualiser Agents</button>'
         '<button type="button" class="m3-btn m3-btn-tonal m3-btn-sm" data-live-act="updates-check">Vérifier mises à jour</button>'
         '<button type="button" class="m3-btn m3-btn-outlined m3-btn-sm" data-live-act="mcp-repair">Réparer MCP JSON</button>'
         if live_mode
@@ -1067,7 +1299,7 @@ def write_html_dashboard(
         f'<a class="nav-item" href="#overview" data-view="overview" aria-current="page"><span class="nav-ind">{_ICONS["overview"]}</span><span>Aperçu</span></a>'
         f'<a class="nav-item" href="#projects" data-view="projects"><span class="nav-ind">{_ICONS["projects"]}</span><span>Projets</span></a>'
         f'<a class="nav-item" href="#cleaner" data-view="cleaner"><span class="nav-ind">{_ICONS["cleaner"]}</span><span>Nettoyage</span></a>'
-        f'<a class="nav-item" href="#toolchain" data-view="toolchain"><span class="nav-ind">{_ICONS["toolchain"]}</span><span>MCP</span></a>'
+        f'<a class="nav-item" href="#toolchain" data-view="toolchain"><span class="nav-ind">{_ICONS["toolchain"]}</span><span>Outils</span></a>'
         f'<a class="nav-item" href="#radar" data-view="radar"><span class="nav-ind">{_ICONS["radar"]}</span><span>Radar</span></a>'
         f'<a class="nav-item" href="#logs" data-view="logs"><span class="nav-ind">{_ICONS["logs"]}</span><span>Logs</span></a>'
         f'<a class="nav-item" href="#settings" data-view="settings"><span class="nav-ind">{_ICONS["settings"]}</span><span>Paramètres</span></a>'
@@ -1119,10 +1351,10 @@ def write_html_dashboard(
         f'<section id="cleaner" class="view" aria-labelledby="cln-h"><div class="sec-head"><h2 id="cln-h">Nettoyage &amp; Stockage</h2><div class="sec-actions"><span class="muted">~/.gemini et ~/.cargo</span>{cleaner_actions_html}</div></div>'
         f'<div id="clean-results" class="m3-card" aria-live="polite"><p class="muted">{"Cliquez sur Scanner les caches pour inspecter les cibles SAFE, REVIEW et SYSTEM_RO." if live_mode else "Mode hors ligne : copiez la commande CLI pour analyser et nettoyer localement."}</p></div>'
         f'<div class="two-col">{"".join(storage_blocks) or "<div class=\"m3-card muted\">Stockage non mesuré lors de cette analyse.</div>"}</div>{cleaner_extra_html}</section>'
-        f'<section id="toolchain" class="view" aria-labelledby="tc-h"><div class="sec-head"><h2 id="tc-h">Outils &amp; MCP</h2><div class="sec-actions">{toolchain_actions_html}</div></div>'
-        f'<div class="two-col"><article class="m3-card"><h3>MCP ({esc(mcp_status)})</h3>{mcp_html}</article><article class="m3-card"><h3>Alertes DLP ({esc(dlp_total)} réelle(s))</h3>{dlp_html}</article></div></section>'
+        f'{_build_toolchain_section(toolchain, mcp_status, mcp_html, dlp_total, dlp_html, toolchain_actions_html, live_mode)}'
+        f'{_build_synthesis_section(toolchain, results)}'
         f'<section id="radar" class="view" aria-labelledby="radar-h"><div class="sec-head"><h2 id="radar-h">GitHub Radar</h2><div class="sec-actions"><span id="radar-status" class="muted">Statut: {esc(r_st)}</span>{radar_refresh_html}</div></div>'
-        f'{r_notice_html}<div class="toolbar">{r_pills}{r_only_new_html}<span id="radar-cnt" class="muted num" aria-live="polite">{len(radar_cards)} / {len(radar_cards)}</span></div>{radar_grid_html}</section>'
+        f'{r_notice_html}<div class="toolbar">{r_pills}{r_only_inst_html}{r_only_new_html}<span id="radar-cnt" class="muted num" aria-live="polite">{len(radar_cards)} / {len(radar_cards)}</span></div>{radar_grid_html}</section>'
         f'{_build_logs_section(remediations, live_mode)}{_build_settings_section(cfg_snap, live_mode)}{_build_about_section()}</main></div></div>'
         f'<dialog id="detail-sheet" class="m3-sheet" aria-labelledby="sheet-title"><div class="sheet-head"><h3 id="sheet-title">Détails</h3><button type="button" id="sheet-close" class="icon-btn" aria-label="Fermer le panneau">{_ICONS["close"]}</button></div><div id="sheet-body" class="sheet-body"></div></dialog>'
         f'{"".join(sheet_templates)}<div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div><script>{_build_js()}</script></body></html>\n'

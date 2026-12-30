@@ -16,6 +16,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from .agent_discovery import (
+    canonicalize_tool_name,
+    discover_coding_agents,
+    discover_installed_plugins_and_skills,
+)
 from .config import (
     DEFAULT_GITHUB_REPOS,
     DEFAULT_SKILL_PACKS,
@@ -43,19 +48,20 @@ from .radar_i18n import (
 from .updater import _NoAuthCrossHostRedirectHandler, _is_allowed_github_url
 
 RADAR_SEARCH_URL = "https://api.github.com/search/repositories"
-RADAR_CACHE_SCHEMA = "5.2"
-RADAR_PER_PAGE = 8
+RADAR_CACHE_SCHEMA = "9.0"
+RADAR_PER_PAGE = 10
 RADAR_TIMEOUT_S = 6.0
 MAX_SEEN_REPOS = 500
 MAX_RADAR_RESPONSE_BYTES = 2 * 1024 * 1024
 MAX_CACHED_RECOMMENDATIONS = 50
-RADAR_CATEGORIES = frozenset({"Antigravity Plugin", "Antigravity Skill", "MCP Server", "Dev CLI"})
+RADAR_CATEGORIES = frozenset({"Antigravity Plugin", "Antigravity Skill", "Agent Skill", "MCP Server", "Dev CLI"})
 
 _SAFE_SLUG_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _WORD_SPLIT_RE = re.compile(r"[^a-z0-9+#-]+")
 
 _ALLOWED_STACK_TOKENS = frozenset({
-    "antigravity", "mcp", "python", "fastapi", "flask", "django", "rust",
+    "antigravity", "claude-code", "codex", "gemini-cli", "cursor", "windsurf",
+    "opencode", "mcp", "python", "fastapi", "flask", "django", "rust",
     "typescript", "javascript", "nodejs", "kotlin", "java", "android", "adb",
     "go", "cpp", "sqlite", "linux", "windows", "bash", "powershell", "docker",
     "react", "vue", "svelte", "tailwind", "web-ui",
@@ -70,7 +76,9 @@ _BLOCKED_DOMAIN_TOKENS = frozenset({
 })
 
 _NON_LINUX_MARKERS = (
-    "windows studio", "windows-only", "windows only",
+    "windows studio", "windows-only", "windows only", "-windows", "_windows",
+    "auto-resume-windows", "win32-only", "for windows", "windows app",
+    "windows desktop", "powershell only", "swift-only", "xcode",
     "macos-only", "macos only", "ios-only", "ios only",
 )
 _NON_WINDOWS_MARKERS = (
@@ -83,16 +91,30 @@ _NON_MACOS_MARKERS = (
     "apt-get only", "systemd-only",
 )
 
-_EXPLICIT_AG_TOPICS = frozenset({"antigravity-plugin", "antigravity-skill", "gemini-cli"})
+_NOISE_NAME_PREFIXES = ("awesome-", "awesome_", "demo-", "example-", "sample-", "template-")
+_NOISE_NAME_SUFFIXES = ("-demo", "_demo", "-example", "-examples", "-sample", "-template", "-awesome", "-list", "-lists", "-collection", "-bookmarks")
+_NOISE_TOPICS = frozenset({"awesome", "awesome-list", "curated-list", "cheatsheet", "demo", "playground", "tutorial", "boilerplate"})
+_NOISE_DESC_MARKERS = ("curated list", "awesome list", "list of ", "collection of awesome", "demo repository", "demo repo", "example repo")
+
+
+def _is_noise_or_curated_repo(name_low: str, desc_low: str, topics_set: set[str]) -> bool:
+    if name_low.startswith(_NOISE_NAME_PREFIXES) or name_low.endswith(_NOISE_NAME_SUFFIXES):
+        return True
+    if topics_set & _NOISE_TOPICS:
+        return True
+    return any(m in desc_low for m in _NOISE_DESC_MARKERS)
+
+
+_EXPLICIT_AG_TOPICS = frozenset({"antigravity-plugin", "antigravity-skill", "gemini-cli", "agent-skills", "claude-code", "codex"})
 
 _DEV_WORKFLOW_SIGNALS = _ALLOWED_STACK_TOKENS | frozenset({
     "cli", "devtools", "developer-tools", "workflow", "linter", "formatter",
     "debugger", "profiler", "testing", "test", "ci", "cd", "git", "github",
     "ide", "editor", "lsp", "ast", "compiler", "build", "terminal", "shell",
-    "sdk", "api", "agent", "coding-agent", "skill", "plugin", "extension",
-    "mcp-server", "model-context-protocol", "gemini-cli", "code-review",
-    "static-analysis", "security", "devops", "automation", "database", "sql",
-    "benchmark",
+    "sdk", "api", "agent", "coding-agent", "skill", "agent-skill", "agent-skills",
+    "plugin", "extension", "mcp-server", "model-context-protocol", "gemini-cli",
+    "code-review", "static-analysis", "security", "devops", "automation",
+    "database", "sql", "benchmark",
 })
 
 _SIGNAL_ALIASES: dict[str, str] = {
@@ -231,11 +253,34 @@ def _collect_installed_sets(
         cm = toolchain.get("context_mode")
         if isinstance(cm, dict) and cm.get("plugin_installed"):
             installed_names.update(("context-mode", "antigravity-plugin-context-mode"))
+        ad = toolchain.get("agents_discovery")
+    elif not isinstance(cfg, dict) or cfg.get("dynamic_agent_discovery", True):
+        try:
+            ad = discover_installed_plugins_and_skills(discover_coding_agents())
+        except Exception:
+            ad = None
+    else:
+        ad = None
+
+    if isinstance(ad, dict):
+        for slug in ad.get("installed_slugs") or []:
+            _add_slug(installed_repos, slug)
+        for nm in ad.get("installed_names") or []:
+            _add_name(nm)
+        for key in ("plugins", "skills"):
+            for entry in ad.get(key) or []:
+                if isinstance(entry, dict):
+                    _add_name(entry.get("name"))
 
     for slug in installed_repos:
         _, repo_part = slug.split("/", 1)
         if repo_part:
             installed_names.add(repo_part)
+
+    for nm in list(installed_names):
+        canon = canonicalize_tool_name(nm)
+        if len(canon) >= 4:
+            installed_names.add(canon)
 
     return installed_repos, installed_names
 
@@ -421,6 +466,8 @@ def _build_radar_queries(
     profile: dict[str, Any],
     now_dt: datetime,
     category: str = "all",
+    ecosystems: list[str] | None = None,
+    min_stars: int = 5,
 ) -> list[tuple[str, str]]:
     """Build up to 4 privacy-safe GitHub Search API queries using allowlisted tokens only."""
     raw_mcp = profile.get("mcp_focus_keywords") or []
@@ -443,38 +490,53 @@ def _build_radar_queries(
         top_langs = ["python", "rust"]
     primary_lang = _LANG_QUERY_MAP[top_langs[0]]
     since_date = (now_dt - timedelta(days=365)).strftime("%Y-%m-%d")
+    sf = max(5, int(min_stars))
 
     cat_norm = str(category or "all").strip()
     if cat_norm == "Antigravity Plugin":
         return [
-            ("ag_plugin_topic", "topic:antigravity-plugin archived:false"),
-            ("ag_plugin_kw", "(antigravity OR gemini-cli) plugin archived:false"),
-            ("antigravity_topics", "antigravity in:topics,name,description archived:false"),
+            ("ag_plugin_topic", f"topic:antigravity-plugin stars:>={sf} archived:false"),
+            ("ag_plugin_kw", f"(antigravity OR gemini-cli) plugin stars:>={sf} archived:false"),
+            ("antigravity_eco", f"antigravity in:topics,name,description stars:>={sf} archived:false"),
         ]
     if cat_norm == "Antigravity Skill":
         return [
-            ("ag_skill_topic", "topic:antigravity-skill archived:false"),
-            ("ag_skill_kw", "(antigravity OR gemini-cli) skill SKILL.md archived:false"),
-            ("antigravity_gemini_ext", "(antigravity OR gemini-cli) (extension OR skill) stars:>5 archived:false"),
+            ("ag_skill_topic", f"topic:antigravity-skill stars:>={sf} archived:false"),
+            ("ag_skill_kw", f"(antigravity OR gemini-cli) skill SKILL.md stars:>={sf} archived:false"),
+            ("antigravity_gemini_ext", f"(antigravity OR gemini-cli) (extension OR skill) stars:>={sf} archived:false"),
+        ]
+    if cat_norm == "Agent Skill":
+        return [
+            ("multi_coder_skills", f"topic:agent-skills stars:>={sf} archived:false"),
+            ("cc_codex_skills", f"(topic:claude-code OR topic:codex) skill stars:>={sf} archived:false"),
+            ("skill_md_agents", f"SKILL.md (claude OR codex OR gemini) stars:>={sf} archived:false"),
         ]
     if cat_norm == "MCP Server":
         return [
-            ("mcp_stack", f"topic:mcp-server {mcp_clause} archived:false"),
-            ("mcp_recent", f"topic:mcp-server pushed:>{since_date} stars:>20 archived:false"),
-            ("mcp_lang", f"topic:model-context-protocol language:{primary_lang} archived:false"),
+            ("mcp_stack", f"topic:mcp-server {mcp_clause} stars:>={max(sf, 10)} archived:false"),
+            ("mcp_recent", f"topic:mcp-server pushed:>{since_date} stars:>={max(sf, 20)} archived:false"),
+            ("mcp_lang", f"topic:model-context-protocol language:{primary_lang} stars:>={sf} archived:false"),
         ]
     if cat_norm == "Dev CLI":
         return [
-            ("dev_cli_lang", f"topic:cli language:{primary_lang} stars:>200 pushed:>{since_date} archived:false"),
-            ("dev_cli_rust", f"topic:cli language:rust stars:>150 pushed:>{since_date} archived:false"),
-            ("dev_cli_devtools", f"topic:devtools (cli OR terminal) pushed:>{since_date} stars:>100 archived:false"),
+            ("dev_cli_lang", f"topic:cli language:{primary_lang} stars:>={max(sf, 150)} pushed:>{since_date} archived:false"),
+            ("dev_cli_rust", f"topic:cli language:rust stars:>={max(sf, 150)} pushed:>{since_date} archived:false"),
+            ("dev_cli_devtools", f"topic:devtools (cli OR terminal) pushed:>{since_date} stars:>={max(sf, 100)} archived:false"),
         ]
 
-    return [
-        ("antigravity_topics", "antigravity in:topics,name,description archived:false"),
-        ("mcp_stack", f"topic:mcp-server {mcp_clause} archived:false"),
-        ("dev_cli_lang", f"topic:cli language:{primary_lang} stars:>200 pushed:>{since_date} archived:false"),
-        ("antigravity_gemini_ext", "(antigravity OR gemini-cli) (plugin OR extension OR skill OR mcp) stars:>15 archived:false"),
+    eco_set = {str(e).strip().lower() for e in (ecosystems or ["antigravity", "claude-code", "codex", "mcp", "dev-cli"]) if isinstance(e, str)}
+    queries: list[tuple[str, str]] = []
+    if "antigravity" in eco_set:
+        queries.append(("antigravity_eco", f"(topic:antigravity-plugin OR topic:antigravity-skill OR (antigravity (plugin OR skill))) stars:>={sf} archived:false"))
+    if eco_set & {"claude-code", "codex", "gemini-cli", "cursor", "windsurf", "opencode"}:
+        queries.append(("multi_coder_skills", f'(topic:claude-code OR topic:codex OR topic:agent-skills OR ("claude code" OR "gemini-cli" OR codex) (skill OR plugin)) stars:>={max(sf, 10)} archived:false'))
+    if "mcp" in eco_set:
+        queries.append(("mcp_stack", f"topic:mcp-server {mcp_clause} stars:>={max(sf, 15)} pushed:>{since_date} archived:false"))
+    if "dev-cli" in eco_set:
+        queries.append(("dev_cli_lang", f"topic:cli language:{primary_lang} stars:>={max(sf, 150)} pushed:>{since_date} archived:false"))
+    return queries[:4] or [
+        ("antigravity_eco", f"antigravity (plugin OR skill) stars:>={sf} archived:false"),
+        ("mcp_stack", f"topic:mcp-server {mcp_clause} stars:>={max(sf, 15)} archived:false"),
     ]
 
 
@@ -618,6 +680,11 @@ def _classify_category(
         or "gemini-cli" in combined
     ):
         return "Antigravity Plugin"
+    if (
+        topics & {"agent-skills", "agent-skill", "claude-code", "codex"}
+        or ("multi_coder_skills" in query_ids and ("skill" in combined or "plugin" in combined))
+    ):
+        return "Agent Skill"
     if "mcp-server" in topics or "mcp" in topics or "model-context-protocol" in topics or "mcp_stack" in query_ids:
         return "MCP Server"
     return "Dev CLI"
@@ -628,19 +695,29 @@ def _classify_install_strategy(
     topics: set[str],
     lang_low: str,
     all_tokens: set[str],
+    name_low: str = "",
+    desc_low: str = "",
 ) -> str:
+    if _is_noise_or_curated_repo(name_low, desc_low, topics) or bool(
+        all_tokens & {"awesome", "curated", "cheatsheet", "demo", "template", "tutorial"}
+    ):
+        return "manual_only"
     if category == "Antigravity Skill" or "antigravity-skill" in topics:
-        return "skill"
+        return "antigravity_skill"
+    if category == "Agent Skill" or bool(topics & {"agent-skills", "agent-skill", "claude-code-skill", "codex-skill"}):
+        return "agent_skill"
     if category == "Antigravity Plugin" or "antigravity-plugin" in topics:
-        return "plugin"
+        if "antigravity-plugin" in topics or lang_low in {"typescript", "javascript", "python", "rust", "go"}:
+            return "antigravity_plugin"
+        return "manual_only"
     if category == "MCP Server" or bool(topics & {"mcp-server", "model-context-protocol"}):
-        return "mcp"
+        return "mcp_server"
     if category == "Dev CLI" and (
         lang_low in {"python", "rust", "go", "typescript", "javascript", "c", "c++", "zig"}
         or bool(all_tokens & {"cli", "devtools", "terminal", "linter", "formatter", "tool"})
     ):
-        return "cli"
-    return "manual"
+        return "cli_binary"
+    return "manual_only"
 
 
 def _build_install_hint(category: str, html_url: str, lang_low: str) -> str:
@@ -648,6 +725,8 @@ def _build_install_hint(category: str, html_url: str, lang_low: str) -> str:
         return f"Inspect first: {html_url} (verify manifest/permissions before adding to Plugins Manager)"
     if category == "Antigravity Skill":
         return f"Inspect first: {html_url} (review SKILL.md, then clone manually into ~/.gemini/config/skills/)"
+    if category == "Agent Skill":
+        return f"Inspect first: {html_url} (review SKILL.md; 1-click install to ~/.gemini/config/skills/ + optional agent mirrors)"
     if category == "MCP Server":
         return f"Inspect first: {html_url} (review transport/tools, then register manually in mcp_config.json)"
     if lang_low == "python":
@@ -675,6 +754,7 @@ def _score_and_normalize_item(
     query_ids: set[str],
     stack_set: set[str],
     now_dt: datetime,
+    custom_blocked: set[str] | None = None,
 ) -> dict[str, Any] | None:
     full_name = str(item.get("full_name") or "").strip()
     if not _SAFE_SLUG_RE.match(full_name):
@@ -718,6 +798,13 @@ def _score_and_normalize_item(
     raw_tokens = {part for part in _WORD_SPLIT_RE.split(f"{name_low} {desc_low}") if part} | topics_set
     sub_tokens = {seg for tok in raw_tokens for seg in tok.split("-") if seg}
     all_domain_tokens = raw_tokens | sub_tokens
+    if _is_noise_or_curated_repo(name_low, desc_low, topics_set):
+        return None
+    if custom_blocked and (
+        (all_domain_tokens & custom_blocked)
+        or any(term in f"{name_low} {desc_low}" for term in custom_blocked)
+    ):
+        return None
     if all_domain_tokens & _BLOCKED_DOMAIN_TOKENS:
         return None
 
@@ -798,15 +885,23 @@ def _score_and_normalize_item(
         if any(marker in os_haystack for marker in _NON_WINDOWS_MARKERS):
             os_penalty = 35
     elif IS_LINUX:
+        if (
+            "-windows" in name_low
+            or "_windows" in name_low
+            or "windows-only" in os_haystack
+            or "windows only" in os_haystack
+            or "auto-resume-windows" in os_haystack
+        ) and "linux" not in os_haystack:
+            return None
         if any(marker in os_haystack for marker in _NON_LINUX_MARKERS):
-            os_penalty = 35
+            os_penalty = 45
     elif IS_MACOS:
         if any(marker in os_haystack for marker in _NON_MACOS_MARKERS):
             os_penalty = 35
 
     relevance_score = max(0, min(100, overlap_score + star_score + recency_score + license_score - os_penalty))
     category = _classify_category(topics_set, name_low, desc_low, query_ids)
-    install_strategy = _classify_install_strategy(category, topics_set, lang_low, all_domain_tokens)
+    install_strategy = _classify_install_strategy(category, topics_set, lang_low, all_domain_tokens, name_low=name_low, desc_low=desc_low)
     mini_desc = _build_mini_desc(description, category, matched_stack, language, topics_set)
     install_hint = _build_install_hint(category, html_url, lang_low)
 
@@ -836,7 +931,11 @@ def _filter_recommendations(
     installed_names: set[str],
     ignored_repos: set[str],
     max_results: int,
+    balance_categories: bool = False,
 ) -> tuple[list[dict[str, Any]], int]:
+    installed_canon = {
+        c for n in installed_names if len(c := canonicalize_tool_name(n)) >= 4
+    }
     kept: list[dict[str, Any]] = []
     filtered_out = 0
     for rec in items:
@@ -845,22 +944,49 @@ def _filter_recommendations(
             continue
         full_low = str(rec.get("full_name") or "").strip().lower()
         name_low = str(rec.get("name") or (full_low.split("/", 1)[1] if "/" in full_low else full_low)).strip().lower()
+        canon = canonicalize_tool_name(name_low)
         if not full_low or full_low in installed_repos or full_low in ignored_repos:
             filtered_out += 1
             continue
-        if name_low in installed_names or name_low in ignored_repos:
+        if name_low in installed_names or name_low in ignored_repos or (len(canon) >= 4 and canon in installed_canon):
             filtered_out += 1
             continue
         kept.append(rec)
 
-    kept.sort(
-        key=lambda r: (
-            -int(r.get("relevance_score") or 0),
-            -int(r.get("stars") or 0),
-            str(r.get("full_name") or "").lower(),
-        )
+    sort_key = lambda r: (
+        -int(r.get("relevance_score") or 0),
+        -int(r.get("stars") or 0),
+        str(r.get("full_name") or "").lower(),
     )
-    return kept[:max_results], filtered_out
+    kept.sort(key=sort_key)
+    if not balance_categories or len(kept) <= max_results:
+        return kept[:max_results], filtered_out
+
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for rec in kept:
+        groups.setdefault(str(rec.get("category") or "Dev CLI"), []).append(rec)
+    if len(groups) < 2:
+        return kept[:max_results], filtered_out
+
+    per_cat_cap = min(max(2, math.ceil(max_results / len(groups))), max(2, max_results - len(groups) + 1))
+    selected: list[dict[str, Any]] = []
+    selected_ids: set[str] = set()
+    for round_idx in range(per_cat_cap):
+        for grp in groups.values():
+            if round_idx < len(grp) and len(selected) < max_results:
+                item = grp[round_idx]
+                selected.append(item)
+                selected_ids.add(str(item.get("full_name") or "").lower())
+    if len(selected) < max_results:
+        for rec in kept:
+            if len(selected) >= max_results:
+                break
+            fn = str(rec.get("full_name") or "").lower()
+            if fn not in selected_ids:
+                selected.append(rec)
+                selected_ids.add(fn)
+    selected.sort(key=sort_key)
+    return selected, filtered_out
 
 
 def _load_radar_cache() -> dict[str, Any]:
@@ -966,6 +1092,22 @@ def discover_github_recommendations(
         max_results = max(1, min(50, int(cfg.get("radar_max_results", 12))))
     except (TypeError, ValueError):
         max_results = 12
+    try:
+        min_stars = max(5, int(cfg.get("radar_min_stars", 10)))
+    except (TypeError, ValueError):
+        min_stars = 10
+    raw_ecos = cfg.get("radar_ecosystems")
+    ecosystems = (
+        [str(e).strip().lower() for e in raw_ecos if isinstance(e, str) and e.strip()]
+        if isinstance(raw_ecos, list) and raw_ecos
+        else ["antigravity", "claude-code", "codex", "mcp", "dev-cli"]
+    )
+    raw_blocked = cfg.get("radar_custom_blocked_terms")
+    custom_blocked = (
+        {str(x).strip().lower() for x in raw_blocked if isinstance(x, str) and x.strip()}
+        if isinstance(raw_blocked, list)
+        else set()
+    )
 
     if not cfg.get("radar_enabled", True) and not force_refresh:
         return _build_result_payload(
@@ -1015,7 +1157,9 @@ def discover_github_recommendations(
     meta_rem = meta.get("rate_limit_remaining") if isinstance(meta.get("rate_limit_remaining"), int) else None
     meta_reset = int(meta["rate_limit_reset"]) if isinstance(meta.get("rate_limit_reset"), (int, float)) else None
 
-    cache_key = f"{RADAR_CACHE_SCHEMA}:{profile_hash}"
+    eco_sig = ",".join(sorted(set(ecosystems)))
+    cache_key = f"{RADAR_CACHE_SCHEMA}:{profile_hash}:s{min_stars}:e{eco_sig}"
+    cached_key = str(cache.get("cache_key") or "") if schema_ok else ""
     if (
         not force_refresh
         and cat_filter == "all"
@@ -1024,10 +1168,11 @@ def discover_github_recommendations(
         and cached_recs is not None
         and cached_at is not None
         and cached_hash == profile_hash
+        and (not cached_key or cached_key == cache_key)
         and (now_ts - cached_at) < ttl_seconds
     ):
         recs, filtered_cnt = _filter_recommendations(
-            cached_recs, installed_repos, installed_names, ignored_repos, max_results
+            cached_recs, installed_repos, installed_names, ignored_repos, max_results, balance_categories=True
         )
         translate_radar_descriptions_fr(recs, enabled=translate_fr, dry_run=dry_run)
         return _build_result_payload(
@@ -1070,6 +1215,8 @@ def discover_github_recommendations(
         },
         now_dt,
         category=cat_filter,
+        ecosystems=ecosystems,
+        min_stars=min_stars,
     )
     headers = {**_github_headers(), "X-GitHub-Api-Version": "2022-11-28"}
     abort_ev = threading.Event()
@@ -1199,11 +1346,10 @@ def discover_github_recommendations(
             stars = max(0, int(item.get("stargazers_count") or 0))
         except (TypeError, ValueError):
             stars = 0
-        is_explicit_ag = bool(topics_set & _EXPLICIT_AG_TOPICS)
-        if stars < 10 and not is_explicit_ag:
+        if stars < min_stars:
             pre_filtered += 1
             continue
-        normalized = _score_and_normalize_item(item, qids, stack_set, now_dt)
+        normalized = _score_and_normalize_item(item, qids, stack_set, now_dt, custom_blocked=custom_blocked)
         if normalized is None:
             pre_filtered += 1
             continue
@@ -1223,7 +1369,12 @@ def discover_github_recommendations(
         filtered_pool = [r for r in filtered_pool if bool(r.get("is_new"))]
 
     recs, post_filtered = _filter_recommendations(
-        filtered_pool, installed_repos, installed_names, ignored_repos, max_results
+        filtered_pool,
+        installed_repos,
+        installed_names,
+        ignored_repos,
+        max_results,
+        balance_categories=(cat_filter == "all"),
     )
     translate_radar_descriptions_fr(recs, enabled=translate_fr, dry_run=dry_run)
 
