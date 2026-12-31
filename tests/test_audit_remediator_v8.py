@@ -92,11 +92,11 @@ def test_audit_log_write_perms_rotation_filter_and_anonymize(tmp_path: Path, mon
 
     # PII + secret anonymization
     sample = (
-        "Path /home/minou/proj and C:\\Users\\johan\\app ip 192.168.129.213 "
+        "Path /home/testuser/proj and C:\\Users\\johan\\app ip 192.168.129.213 "
         "mail user@example.com tel +32 498 56 10 36 tok ghp_1234567890abcdefghijklmnopqrstuv"
     )
     masked = audit_log.anonymize_for_llm(sample)
-    for leak in ("/home/minou", "C:\\Users\\johan", "192.168.129.213", "user@example.com", "498 56 10 36", "ghp_1234567890"):
+    for leak in ("/home/testuser", "C:\\Users\\johan", "192.168.129.213", "user@example.com", "498 56 10 36", "ghp_1234567890"):
         assert leak not in masked, f"PII leak detected: {leak!r} in {masked!r}"
 
     # Export formats
@@ -332,13 +332,13 @@ def test_web_app_v8_apis_and_security(tmp_path: Path, monkeypatch: pytest.Monkey
                 assert st_org == 403, f"{method} {ep} must reject foreign Origin"
 
         # Logs get + export
-        audit_log.record_audit_event("INFO", "web_test", "hello /home/minou")
+        audit_log.record_audit_event("INFO", "web_test", "hello /home/testuser")
         st_l, _, raw_l = _http(host, port, "GET", "/api/logs", headers={"X-Agy-Token": token})
         assert st_l == 200 and json.loads(raw_l.decode("utf-8"))["ok"] is True
         st_e, _, raw_e = _http(host, port, "POST", "/api/logs/export", headers=auth, body=json.dumps({"fmt": "llm", "anonymize": True}).encode("utf-8"))
         assert st_e == 200
         exp = json.loads(raw_e.decode("utf-8"))
-        assert exp["ok"] is True and "/home/minou" not in exp["content"]
+        assert exp["ok"] is True and "/home/testuser" not in exp["content"]
 
         # Remediate dry_run + apply (real non-stubbed guard)
         proj_root = tmp_path / "web_proj"

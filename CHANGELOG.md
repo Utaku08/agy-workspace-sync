@@ -2,6 +2,38 @@
 
 Toutes les évolutions notables d'**Agy-Workspace-Sync** sont documentées ici (format SemVer).
 
+## [9.3.0] - 2026-12-31
+### Ajouté
+- **Pont d'identifiants RAM-seule (`agy_sync/credentials_bridge.py`)** : inventaire strictement masqué (`gh auth`, `ENV`, `hosts.yml`, `.git-credentials`, `.netrc`, `SSH`, GPG, clés LLM), résolution en RAM (`resolve_github_token_in_memory`), environnement sous-processus nettoyé (`GIT_TERMINAL_PROMPT=0`), CLI `--credentials` et route `GET /api/credentials?probe=0|1`.
+- **Garde Hygiène Code & Artefacts (`agy_sync/release_hygiene.py`)** : blocage pré-publication des fichiers sensibles (`.env`, `*.jks`, `*.keystore`, etc.), secrets, chemins personnels et `privacy_blocked_terms` dans les sources et les artefacts compilés (`.apk`, `.deb`, `.zip`, `.pyz`, `.tar.gz`/`.tgz`), warnings non bloquants pour les fixtures `tests/test_*.py`, route `POST /api/publish/hygiene`.
+- **UI `Release` & Paramètres (`SCHEMA_VERSION = "9.3"`)** : carte `Identifiants Détectés (RAM seule / Masqués)` avec `Tester accès GitHub`, bouton `Audit Hygiène Code & Artefacts (APK / DEB / ZIP / PYZ)` et champs `auto_detect_credentials`, `release_scan_artifacts`, `privacy_blocked_terms`.
+
+### Corrigé
+- **Synchronisation `Aperçu` / `Tokens` / `Synthèse`** : alignement exact des KPI (`Quota 7j`, `CM ... tok`, `X anom.`), suppression du bouton `Actualiser Télémétrie` en doublon, compteur `#tel-proj-cnt` exact, libellé modèle lisible (plus de `MODEL_PLACEHOLDER_*`), mise à jour de l'anneau santé `#top-hs-val` / `#top-hs-tag` sur SSE `done`.
+- **DAG strict `0` cycle** : suppression du dernier `from . import` dans `telemetry_agy.py`, assertion ajoutée dans les tests AST.
+
+## [9.2.0] - 2026-12-31
+### Ajouté
+- **Optimiseur de Projets pour Codeurs IA (`agy_sync/project_optimizer.py`)** : détection multi-stacks (`python`, `rust`, `node`, `kotlin`, `shell`, `web_ui`), génération non destructive idempotente à marqueurs `<!-- AGY-AUTO:START/END -->` (`AGENTS.md`, `.agent/{RULES,CONCEPT,ACTIVE_PLAN,TOOLING_BRIEF}.md`, miroirs `CLAUDE.md` / `GEMINI.md` / `.codex`, `.git/info/exclude`), budget `HOT <= 190L` et sauvegardes `.bak.<ts>` sous `WorkspaceLock`.
+- **Pipeline QA, Build & Release GitHub (`agy_sync/git_publisher.py`)** : vérifications T0 isolées (`run_project_qa`), découverte et exécution de builders allowlistés (`detect_project_builders`, `run_project_build`), preflight strict (`preflight_publish` : `.gitignore`, PII/secrets, cycles AST, `gh`/`gpg`), publication sûre idempotente sans `--force` (`execute_publish`) et récupération de logs CI échoués anonymisés (`fetch_ci_failed_logs` -> `.agent/reports/ci_fail.log`).
+- **Routes Web Extension & Vue `#publish` (`agy_sync/web_routes_ext.py`, `agy_sync/dashboard_publish.py`)** : 6 endpoints authentifiés (`POST /api/project/optimize`, `POST /api/project/qa`, `GET /api/publish/status`, `POST /api/publish/build`, `POST /api/publish/run`, `POST /api/publish/ci-logs`), onglet `Release` (`#publish`), actions Side Sheet `Optimiser pour Codeurs IA` / `Lancer QA (T0)` et 2 nouvelles catégories Paramètres (`optimizer`, `publish` — total 10 catégories, `SCHEMA_VERSION = "9.2"`).
+- **CLI** : flags `--optimize-project`, `--qa-check`, `--publish-preflight` et `--selftest` `v9.2.0`.
+
+## [9.1.0] - 2026-12-31
+### Ajouté
+- **Télémétrie Config / Tokens / Quotas Antigravity (`agy_sync/telemetry_agy.py`)** : collecte read-only (`?mode=ro`, `timeout=0.5`) sur `pricing_ledger_v1.sqlite` et `~/.context-mode/context.db`, ventilation `system_prompt` / `mcp` / `tools` / `messages`, quotas Gemini & Claude/GPT, économies Context Mode, breakdown par projet, détection d'anomalies (port debug désactivé, surcharge skills/plugins, quota `<= 30%`, budget `HOT > 190L`) et masquage strict des secrets/e-mails.
+- **Vues `Tokens` (`#telemetry`) & `dashboard_views.py`** : extraction de `agy_sync/dashboard_views.py` (`< 400L`), barre de segments `.seg-bar`, table `#tel-proj-tbl`, KPI Quotas et CLI `--telemetry` (`--json` et tableau formaté) ainsi que `[TELEMETRY-SUMMARY]` sur `--audit-tools`.
+- **Détection instantanée des nouveaux projets** : `detect_unindexed_projects()` (scandir superficiel, gated par `new_project_watch`), champ `new_projects` dans `GET /api/state`, bannière `#new-proj-banner`, endpoint `POST /api/projects/discover` (`index_now: true`) pour l'indexation incrémentale sans écraser les projets existants.
+- **API authentifiée** : `GET /api/telemetry` et `POST /api/projects/discover` protégés par `Host`, `X-Agy-Token`, `Origin` (POST) et plafond `64 KiB`.
+- Schéma de configuration `SCHEMA_VERSION = "9.1"`.
+
+### Modifié
+- **Toolchain & UX** : agents absents repliés par défaut dans `<details id="absent-agents">` ; contact mainteneur migré vers `agata.sensei@gmail.com` dans l'UI, la doc, les scripts de build et les tests.
+
+### Corrigé
+- **Garde Doc-Drift (`agy_sync/remediator.py`)** : `fix_doc_drift_ref` refuse désormais les remplacements croisés `src/ <-> test/` et les échanges impl/test (`manual_review`).
+- **Journaux hérités (`agy_sync/audit_log.py`)** : `query_audit_logs()` propage correctement l'horodatage d'en-tête aux lignes `updates.log` sans timestamp.
+
 ## [9.0.0] - 2026-12-30
 ### Ajouté
 - **Découverte multi-agents (`agy_sync/agent_discovery.py`)** : détection de 12 codeurs IA, inventaire unifié plugins/skills, racines projets dynamiques et audit de parité (`Source`, `CLI`, `Portable .pyz`, `.desktop`, `.deb`).

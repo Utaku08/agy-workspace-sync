@@ -25,8 +25,8 @@ from agy_sync import cleaner, config, menu, radar, reports, security, toolchain,
 
 
 def test_version_and_schema_single_source_of_truth() -> None:
-    assert config.VERSION == "9.0.0"
-    assert config.SCHEMA_VERSION == "9.0"
+    assert config.VERSION == "9.3.0"
+    assert config.SCHEMA_VERSION == "9.3"
     assert cli.VERSION == config.VERSION
     assert cli.SCHEMA_VERSION == config.SCHEMA_VERSION
 
@@ -255,7 +255,7 @@ def test_radar_extract_workspace_profile_anonymized() -> None:
     results = [
         {
             "project": "secret_proj_name",
-            "path": "/home/minou/Documents/Projet/secret_proj_name",
+            "path": "/home/testuser/Documents/Projet/secret_proj_name",
             "lang_counts": {"python": 10, "typescript": 5},
             "top_deps": ["pytest", "fastapi", "ghp_1234567890abcdefghijklmnop"],
         }
@@ -263,7 +263,7 @@ def test_radar_extract_workspace_profile_anonymized() -> None:
     tc = {"tools": {}, "skills": [], "plugins": []}
     profile = radar.extract_workspace_profile(results, tc, {})
     dumped = json.dumps(profile)
-    assert "/home/minou" not in dumped
+    assert "/home/testuser" not in dumped
     assert "secret_proj_name" not in dumped
     assert "ghp_1234567890" not in dumped
 

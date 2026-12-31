@@ -54,6 +54,7 @@ from .platform_compat import (
     is_windows_store_stub,
 )
 from .security import audit_mcp_configs, audit_storage_breakdown
+from .telemetry_agy import collect_antigravity_telemetry
 from .updater import load_skill_packs_state, spawn_background_updater
 
 RE_GITHUB_SLUG_INLINE = re.compile(
@@ -882,6 +883,31 @@ def _get_security_held_versions(last_bg: dict[str, Any] | None) -> dict[str, str
     return held
 
 
+def build_telemetry_summary(
+    health: dict[str, Any],
+    cfg: dict[str, Any] | None = None,
+    telemetry: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Compact zero-slowdown telemetry summary for --audit-tools and toolchain reports."""
+    tel = telemetry if isinstance(telemetry, dict) else collect_antigravity_telemetry(
+        [], health.get("agents_discovery"), health.get("mcp_audit"), cfg
+    )
+    cw, cm, st, q = tel.get("context_window") or {}, tel.get("context_mode") or {}, tel.get("static_load") or {}, tel.get("quotas") or {}
+    q_vals = [float(v["remaining_pct"]) for v in q.values() if isinstance(v, dict) and isinstance(v.get("remaining_pct"), (int, float))]
+    return {
+        "enabled": bool(tel.get("enabled", False)),
+        "model": str(tel.get("model") or ""),
+        "context_pct": float(cw.get("pct") or 0.0),
+        "context_total": int(cw.get("total") or 0),
+        "context_limit": int(cw.get("limit") or 200000),
+        "tokens_saved_cm": int(cm.get("saved_tokens") or 0),
+        "cm_saved_pct": float(cm.get("saved_pct") or 0.0),
+        "mcp_tokens": int(st.get("mcp_tokens") or 0),
+        "anomalies_count": len(tel.get("anomalies") or []),
+        "quotas_min_pct": min(q_vals) if q_vals else None,
+    }
+
+
 def reconcile_updater_status(
     last_bg: dict[str, Any] | None,
     local_versions: dict[str, str | None],
@@ -1400,4 +1426,8 @@ def check_global_toolchain(
     tc_score, tc_breakdown = compute_health_breakdown(health, results=None)
     health["toolchain_health_score"] = tc_score
     health["health_breakdown"] = tc_breakdown
+    try:
+        health["telemetry_summary"] = build_telemetry_summary(health, cfg)
+    except Exception:
+        health["telemetry_summary"] = {"enabled": False, "anomalies_count": 0, "tokens_saved_cm": 0}
     return health

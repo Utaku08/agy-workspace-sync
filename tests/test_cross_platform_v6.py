@@ -67,6 +67,10 @@ def test_strict_dag_zero_import_cycles() -> None:
         deps: set[str] = set()
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom):
+                if node.level == 1 and node.module is None:
+                    raise AssertionError(
+                        f"Forbidden package-level 'from . import ...' in {py_file.name}"
+                    )
                 if node.level == 1 and node.module:
                     deps.add(node.module.split(".", 1)[0])
                 elif node.level == 0 and node.module and node.module.startswith("agy_sync."):
@@ -233,14 +237,15 @@ def test_windows_store_stub_and_dlp_perms(tmp_path: Path, monkeypatch: pytest.Mo
 
 
 def test_windows_scripts_hygiene() -> None:
-    """Windows scripts exist, are non-empty, valid UTF-8, and contain no hardcoded /home/minou paths."""
+    """Windows scripts exist, are non-empty, valid UTF-8, and contain no hardcoded /home/<user> paths."""
+    import re
     expected = ("agy-sync.cmd", "agy-sync-desktop.cmd", "install-windows.ps1")
     for name in expected:
         p = WIN_SCRIPTS_DIR / name
         assert p.is_file(), f"Missing {p}"
         text = p.read_text(encoding="utf-8")
         assert text.strip(), f"Empty script: {p}"
-        assert "/home/minou" not in text, f"Hardcoded Linux path in {p}"
+        assert re.search(r"/home/[A-Za-z0-9_.-]+", text) is None, f"Hardcoded Linux path in {p}"
 
 
 def test_agy_sync_modules_under_1600_lines() -> None:

@@ -111,7 +111,8 @@ from .security import (
     build_repair_plan,
     deduplicate_workspace_dlp_findings,
 )
-from .toolchain import audit_important_directories, check_global_toolchain
+from .telemetry_agy import collect_antigravity_telemetry
+from .toolchain import audit_important_directories, build_telemetry_summary, check_global_toolchain
 
 
 _RESIZE_SENTINEL = "__RESIZE__"
@@ -486,6 +487,31 @@ def process_project(
     }
 
 
+def _proj_merge_key(item: dict[str, Any]) -> str:
+    raw_p = str(item.get("path") or "").strip()
+    if raw_p:
+        try:
+            return os.path.normcase(str(Path(raw_p).expanduser().resolve(strict=False)))
+        except OSError:
+            return os.path.normcase(raw_p)
+    return str(item.get("name") or "").strip().lower()
+
+
+def _merge_filtered_projects(prev_projects: Any, scanned: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    by_key: dict[str, dict[str, Any]] = {}
+    if isinstance(prev_projects, list):
+        for it in prev_projects:
+            if isinstance(it, dict):
+                k = _proj_merge_key(it)
+                if k:
+                    by_key[k] = it
+    for it in scanned:
+        k = _proj_merge_key(it)
+        if k:
+            by_key[k] = it
+    return sorted(by_key.values(), key=lambda r: str(r.get("name") or "").lower())
+
+
 def _build_last_run_synthesis(
     args: argparse.Namespace,
     results: list[dict[str, Any]],
@@ -507,6 +533,9 @@ def _build_last_run_synthesis(
     agents_disc = toolchain.get("agents_discovery") if isinstance(toolchain.get("agents_discovery"), dict) else {}
     parity = toolchain.get("install_parity") if isinstance(toolchain.get("install_parity"), dict) else {}
     sec_sum = toolchain.get("security_summary") if isinstance(toolchain.get("security_summary"), dict) else {}
+    ag_tel = toolchain.get("antigravity_telemetry") if isinstance(toolchain.get("antigravity_telemetry"), dict) else {}
+    tel_anomalies = ag_tel.get("anomalies") if isinstance(ag_tel.get("anomalies"), list) else []
+    cm_tel = ag_tel.get("context_mode") if isinstance(ag_tel.get("context_mode"), dict) else {}
     outdated = parity.get("outdated_targets") if isinstance(parity.get("outdated_targets"), list) else []
     dlp_total = int(sec_sum.get("dlp_findings_total") or 0)
     dlp_crit = int(sec_sum.get("dlp_critical_total") or 0)
@@ -544,6 +573,8 @@ def _build_last_run_synthesis(
         "agents_detected_count": int(agents_disc.get("detected_count") or 0),
         "plugins_count": int(agents_disc.get("plugins_count") or 0),
         "skills_count": int(agents_disc.get("skills_count") or toolchain.get("skills_count") or 0),
+        "telemetry_anomalies_count": len(tel_anomalies),
+        "tokens_saved_cm": int(cm_tel.get("saved_tokens") or 0),
         "top_actions": top_actions[:5],
     }
 
@@ -553,12 +584,17 @@ def execute_sync_run(
     *,
     progress_cb: Callable[[int, int, str], None] | None = None,
     cancel_event: threading.Event | None = None,
+    project_names: set[str] | list[str] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any], int, float]:
     t_start = time.monotonic()
     started_at_iso = datetime.now(timezone.utc).isoformat()
     prev_report_snap = load_report_json(REPORT_JSON) if REPORT_JSON.is_file() else {}
     cfg = load_or_init_config(args.root)
     projects = discover_projects(cfg, filter_name=args.project)
+    if project_names:
+        wanted = {str(n).strip().lower() for n in project_names if str(n).strip()}
+        projects = [p for p in projects if p.name.lower() in wanted]
+    is_filtered = bool(getattr(args, "project", None) or project_names)
     installed_skills = get_installed_skill_names_fast()
     unslop_detector = find_unslop_detector()
 
@@ -742,19 +778,32 @@ def execute_sync_run(
 
     toolchain.setdefault("agents_discovery", {})
     toolchain.setdefault("install_parity", {})
-    health_score = compute_workspace_health_score(results, toolchain)
+    report_projects = _merge_filtered_projects(prev_report_snap.get("projects"), results) if is_filtered else results
+    try:
+        ag_telemetry = collect_antigravity_telemetry(
+            report_projects,
+            toolchain.get("agents_discovery"),
+            toolchain.get("mcp_audit"),
+            cfg,
+        )
+    except Exception:
+        ag_telemetry = {"enabled": False, "anomalies": [], "context_mode": {"available": False, "saved_tokens": 0}}
+    toolchain["antigravity_telemetry"] = ag_telemetry
+    toolchain["telemetry_summary"] = build_telemetry_summary(toolchain, cfg, telemetry=ag_telemetry)
+    health_score = compute_workspace_health_score(report_projects, toolchain)
     total_s = time.monotonic() - t_start
     finished_at_iso = datetime.now(timezone.utc).isoformat()
     synthesis = _build_last_run_synthesis(
-        args, results, toolchain, prev_report_snap, health_score, started_at_iso, finished_at_iso, total_s
+        args, report_projects, toolchain, prev_report_snap, health_score, started_at_iso, finished_at_iso, total_s
     )
     toolchain["last_run_synthesis"] = synthesis
-    write_global_report(results, toolchain, health_score, dry_run=eff_dry_run)
+    write_global_report(report_projects, toolchain, health_score, dry_run=eff_dry_run)
     if not eff_dry_run and REPORT_JSON.is_file():
         try:
             rep = json.loads(REPORT_JSON.read_text(encoding="utf-8"))
             if isinstance(rep, dict):
                 rep["last_run_synthesis"] = synthesis
+                rep["antigravity_telemetry"] = ag_telemetry
                 atomic_write(REPORT_JSON, json.dumps(rep, indent=2, ensure_ascii=False) + "\n", dry_run=False, private=True)
         except Exception:
             pass
@@ -762,7 +811,7 @@ def execute_sync_run(
     export_html = getattr(args, "export_html", None)
     if export_html:
         out_path = write_html_dashboard(
-            results,
+            report_projects,
             toolchain,
             health_score,
             out_path=Path(str(export_html)).expanduser(),

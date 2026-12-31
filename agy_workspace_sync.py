@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""agy-workspace-sync v9.0.0 — Thin CLI Entrypoint (delegates to modular `agy_sync/` package).
+"""agy-workspace-sync v9.2.0 — Thin CLI Entrypoint (delegates to modular `agy_sync/` package).
 
 Modules:
 - `agy_sync.config`          : constants, regexes, schema 5.2 config, atomic I/O, run_cmd, SemVer, WorkspaceLock
@@ -43,6 +43,7 @@ from agy_sync.audit_log import (  # noqa: E402, F401
     query_audit_logs,
     record_audit_event,
 )
+from agy_sync.credentials_bridge import discover_credentials  # noqa: E402, F401
 from agy_sync.cleaner import (  # noqa: E402, F401
     TIER_REVIEW,
     TIER_SAFE,
@@ -158,6 +159,7 @@ from agy_sync.scanner import (  # noqa: E402, F401
     _glob_to_regex,
     audit_agent_docs_and_hygiene,
     compute_delta,
+    detect_unindexed_projects,
     discover_linked_home_paths,
     discover_projects,
     extract_custom_notes,
@@ -179,6 +181,12 @@ from agy_sync.security import (  # noqa: E402, F401
     redact_secrets,
     scan_project_security,
 )
+from agy_sync.git_publisher import (  # noqa: E402, F401
+    preflight_publish,
+    run_project_qa,
+)
+from agy_sync.project_optimizer import optimize_project_for_ai  # noqa: E402, F401
+from agy_sync.telemetry_agy import collect_antigravity_telemetry  # noqa: E402, F401
 from agy_sync.toolchain import (  # noqa: E402, F401
     _extract_skill_version,
     _fast_dir_size_mb,
@@ -253,7 +261,7 @@ def run_selftest() -> int:
                 has_dead_link = False
 
         cfg = load_or_init_config([root])
-        assert cfg["schema_version"] == SCHEMA_VERSION == "9.0"
+        assert cfg["schema_version"] == SCHEMA_VERSION == "9.3"
         assert DEFAULT_GITHUB_REPOS.get("wrappli") == "arikw/wrappli"
         assert "wrappli" in DEFAULT_SKILL_PACKS and DEFAULT_SKILL_PACKS["wrappli"]["repo"] == "arikw/wrappli"
         cfg["important_dirs"] = [{"path": str(diag_dir), "label": "diag", "expect_in_path": False, "check_json": True}]
@@ -491,6 +499,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--remediate-list", action="store_true", help="Lister les remediations internes disponibles (lecture seule)")
     parser.add_argument("--parity-check", action="store_true", help="Verifier la parite entre Source, CLI installee, Portable .pyz, .desktop et .deb")
     parser.add_argument("--agents", action="store_true", help="Afficher les agents codeurs IA detectes, plugins et skills installes")
+    parser.add_argument("--credentials", action="store_true", help="Lister les identifiants GitHub/API/GPG detectes (masques, lecture seule, supporte --json)")
+    parser.add_argument(
+        "--telemetry",
+        action="store_true",
+        help="Afficher l'audit config Antigravity, les quotas (%%), la fenetre de contexte et les tokens par projet (supporte --json)",
+    )
+    parser.add_argument("--optimize-project", type=str, default=None, metavar="NAME", help="Optimiser les docs tokens AGENTS.md/.agent/ d'un projet (respecte --dry-run et --json)")
+    parser.add_argument("--qa-check", type=str, default=None, metavar="NAME", help="Executer les portes QA T0 detectees pour un projet (code retour non-zero si echec, supporte --json)")
+    parser.add_argument("--publish-preflight", type=str, default=None, metavar="NAME", help="Verifier en lecture seule la preparabilite Git/GitHub/PII/cycles d'un projet (supporte --json)")
     parser.add_argument("--dry-run", action="store_true", help="Simuler sans rien ecrire ni modifier")
     parser.add_argument("--json", action="store_true", help="Afficher le rapport brut JSON sur stdout")
     parser.add_argument("--portable", action="store_true", help="Mode portable autonome (.agy-portable/{config,cache} a cote de l'application)")
@@ -541,6 +558,69 @@ def main(argv: list[str] | None = None) -> int:
                 sys.stdout.write("\n")
         return 0
 
+    if args.credentials:
+        cfg = load_or_init_config([])
+        creds = discover_credentials(cfg, probe_network=False)
+        if args.json:
+            print(json.dumps(creds, indent=2, ensure_ascii=False))
+        else:
+            print(f"[CREDENTIALS] github_ready={creds['github_ready']} source={creds['github_source']} gpg_ready={creds['gpg_ready']}")
+            for item in creds.get("credentials") or []:
+                status = "OK" if item.get("available") else "--"
+                print(f"  [{status}] {item.get('provider')}:{item.get('id')} ({item.get('source')}) {item.get('masked', '')}")
+        return 0
+
+    if args.optimize_project or args.qa_check or args.publish_preflight:
+        target_name = (args.optimize_project or args.qa_check or args.publish_preflight or "").strip()
+        if not target_name or "/" in target_name or "\\" in target_name or ".." in target_name:
+            print(f"[ERROR] Nom de projet invalide: {target_name}", file=sys.stderr)
+            return 2
+        cfg = load_or_init_config(args.root)
+        report = load_report_json(REPORT_JSON)
+        proj_path: Path | None = None
+        for p_item in report.get("projects") or []:
+            if isinstance(p_item, dict) and p_item.get("name") == target_name and p_item.get("path"):
+                cand = Path(str(p_item["path"])).expanduser().resolve(strict=False)
+                if cand.is_dir():
+                    proj_path = cand
+                    break
+        if proj_path is None and APP_ROOT.name == target_name and APP_ROOT.is_dir():
+            proj_path = APP_ROOT.resolve(strict=False)
+        if proj_path is None:
+            for r_dir in cfg.get("project_roots") or []:
+                cand = (Path(str(r_dir)).expanduser() / target_name).resolve(strict=False)
+                if cand.is_dir():
+                    proj_path = cand
+                    break
+        if proj_path is None:
+            print(f"[ERROR] Projet introuvable: {target_name}", file=sys.stderr)
+            return 1
+        if args.optimize_project:
+            res = optimize_project_for_ai(proj_path, cfg, dry_run=bool(args.dry_run))
+            if args.json:
+                print(json.dumps(res, indent=2, ensure_ascii=False))
+            else:
+                print(f"[OPTIMIZE] {target_name} ({'dry-run' if res['dry_run'] else 'apply'}) — HOT {res['hot_lines']}/{res['hot_limit']}L — {res['applied_count']} write(s)")
+            return 0 if res.get("ok") else 1
+        if args.qa_check:
+            res = run_project_qa(proj_path, cfg)
+            if args.json:
+                print(json.dumps(res, indent=2, ensure_ascii=False))
+            else:
+                for ck in res.get("checks") or []:
+                    print(f"  [{ck['status'].upper()}] {ck['name']}: {ck['summary']}")
+            return 0 if res.get("ok") else 1
+        res = preflight_publish(proj_path, cfg)
+        if args.json:
+            print(json.dumps(res, indent=2, ensure_ascii=False))
+        else:
+            print(f"[PREFLIGHT] {target_name} — ready={res['ready']} tag={res['suggested_tag']} gh={res['gh_ready']} gpg={res['gpg_ready']}")
+            for b in res.get("blockers") or []:
+                print(f"  [BLOCK] {b}")
+            for w in res.get("warnings") or []:
+                print(f"  [WARN] {w}")
+        return 0 if res.get("ready") else 1
+
     if args.parity_check:
         parity = audit_install_parity(APP_ROOT)
         if args.json:
@@ -570,6 +650,54 @@ def main(argv: list[str] | None = None) -> int:
             extra = f" | {cnts.get('plugins', 0)} plugin(s), {cnts.get('skills', 0)} skill(s)" if inst else ""
             print(f"  [{badge}] {ag.get('name', aid):<20}{extra}")
         print(f"  Total inventaire : {inventory.get('plugins_count', 0)} plugin(s), {inventory.get('skills_count', 0)} skill(s)")
+        return 0
+
+    if args.telemetry:
+        cfg_t = load_or_init_config(args.root)
+        rep_t = load_report_json(REPORT_JSON) or {}
+        raw_projs = rep_t.get("projects")
+        if isinstance(raw_projs, list) and raw_projs:
+            projs_t = raw_projs
+        else:
+            projs_t = [{"name": p.name, "path": str(p)} for p in discover_projects(cfg_t, filter_name=args.project)]
+        tc_t = rep_t.get("toolchain") if isinstance(rep_t.get("toolchain"), dict) else {}
+        agents_t = tc_t.get("agents_discovery") if isinstance(tc_t.get("agents_discovery"), dict) and tc_t.get("agents_discovery") else discover_coding_agents()
+        mcp_t = tc_t.get("mcp_audit") if isinstance(tc_t.get("mcp_audit"), dict) and tc_t.get("mcp_audit") else audit_mcp_configs()
+        tel = collect_antigravity_telemetry(projs_t, agents_t, mcp_t, cfg_t)
+        if args.json:
+            print(json.dumps({"version": VERSION, "antigravity_telemetry": tel, **tel}, indent=2, ensure_ascii=False))
+            return 0
+        plan = tel.get("plan") or {}
+        dbg = tel.get("debug_port") or {}
+        cw = tel.get("context_window") or {}
+        segs = cw.get("segments") or {}
+        cm = tel.get("context_mode") or {}
+        st = tel.get("static_load") or {}
+        quotas = tel.get("quotas") or {}
+        print(c(f"Agy-Workspace-Sync v{VERSION} - Antigravity Telemetry & Config Audit", "1;36"))
+        print(f"  Model      : {tel.get('model') or '-'} | Plan: {plan.get('label') or '-'} ({plan.get('context_scope_mode') or '-'})")
+        print(f"  Debug Port : {dbg.get('status') or '-'} (port={dbg.get('port')}) | Sources: {', '.join(tel.get('sources') or []) or '-'}")
+        print(f"  Static     : {st.get('mcp_servers', 0)} MCP ({st.get('mcp_tokens', 0)} tok) | rules={st.get('rules_tokens', 0)} tok | skills={st.get('skills_count', 0)} | plugins={st.get('plugins_count', 0)}")
+        print(f"  Context    : {cw.get('total', 0)}/{cw.get('limit', 200000)} ({cw.get('pct', 0.0):.1f}%) [sys={segs.get('system_prompt', 0)}, mcp={segs.get('mcp', 0)}, tools={segs.get('tools', 0)}, msg={segs.get('messages', 0)}] | calls={cw.get('live_calls', 0)}")
+        print(f"  Ctx-Mode   : avail={cm.get('available', False)} | saved={cm.get('saved_tokens', 0)} tok ({cm.get('saved_pct', 0.0):.1f}%) | indexed={cm.get('indexed_sources', 0)} | cutoff={cm.get('cutoff_kb', 0)} KB | db={cm.get('db_size_mb', 0.0)} MiB")
+        q_parts = []
+        for qk in ("gemini_7d", "gemini_5h", "claude_gpt_7d", "claude_gpt_5h"):
+            qv = (quotas.get(qk) or {}).get("remaining_pct")
+            q_parts.append(f"{qk}={f'{float(qv):.1f}%' if isinstance(qv, (int, float)) else 'N/A'}")
+        print(f"  Quotas     : {' | '.join(q_parts)}")
+        bp = sorted((tel.get("by_project") or []), key=lambda x: int(x.get("total_tokens") or 0), reverse=True)
+        print(c(f"\n  Tokens par projet (top {min(25, len(bp))}/{len(bp)}):", "1;36"))
+        for row in bp[:25]:
+            hb = "OK" if row.get("hot_budget_ok", True) else "OVER"
+            print(f"    {str(row.get('project') or '-'):<28} {int(row.get('total_tokens') or 0):>8} tok | hot={int(row.get('hot_lines') or 0):>3}L ({hb:<4}) | cm_saved={int(row.get('saved_tokens_cm') or 0):>7} | sess={int(row.get('sessions_count') or 0):>2} | {row.get('source_kind') or '-'}")
+        anomalies = tel.get("anomalies") or []
+        print(c(f"\n  Anomalies ({len(anomalies)}):", "1;33" if anomalies else "1;32"))
+        if not anomalies:
+            print("    Aucune anomalie detectee.")
+        for an in anomalies:
+            print(f"    [{str(an.get('severity') or 'info').upper()}] {an.get('title') or an.get('id')}: {an.get('detail') or ''}")
+            if an.get("fix_hint"):
+                print(f"      -> {an['fix_hint']}")
         return 0
 
     if args.remediate_list:
@@ -863,6 +991,11 @@ def main(argv: list[str] | None = None) -> int:
             deep_hash=bool(args.deep_hash or args.forensic),
             audit_tools=args.audit_tools,
         )
+        if args.audit_tools and isinstance(toolchain.get("telemetry_summary"), dict):
+            tsum = toolchain["telemetry_summary"]
+            qmin = f"{float(tsum['quotas_min_pct']):.1f}%" if isinstance(tsum.get("quotas_min_pct"), (int, float)) else "N/A"
+            print(c(f"\n[TELEMETRY-SUMMARY] model={tsum.get('model') or '-'} | ctx={float(tsum.get('context_pct') or 0.0):.1f}% | mcp={int(tsum.get('mcp_tokens') or 0)} tok", "1;36"))
+            print(f"  cm_saved={int(tsum.get('tokens_saved_cm') or 0)} tok ({float(tsum.get('cm_saved_pct') or 0.0):.1f}%) | quotas_min={qmin} | anomalies={int(tsum.get('anomalies_count') or 0)}")
         if args.security_audit:
             mcp = toolchain.get("mcp_audit") or {}
             print(c(f"\n[SECURITY-AUDIT] MCP={mcp.get('status', 'N/A')} · agy-fast={(mcp.get('agy_fast_health') or {}).get('healthy')}", "1;36"))

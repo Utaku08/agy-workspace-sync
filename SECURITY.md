@@ -4,8 +4,8 @@
 
 | Version | Supportée |
 | --- | --- |
-| `8.x` | Oui (mises à jour de sécurité et correctifs) |
-| `< 8.0` | Non (mettre à jour vers `8.2.0+`) |
+| `9.x` | Oui (mises à jour de sécurité et correctifs) |
+| `< 9.0` | Non (mettre à jour vers `9.1.0+`) |
 
 ## Modèle de menace & garanties intégrées
 
@@ -39,7 +39,7 @@ Agy-Workspace-Sync est conçu comme un outil **local, non privilégié et fail-c
 
 Ne publiez **pas** de vulnérabilité active dans une issue publique.
 
-- **E-mail direct :** `crokaertjohan@gmail.com`
+- **E-mail direct :** `agata.sensei@gmail.com`
 - **GitHub Security Advisories :** utilisez l'onglet *Security → Advisories* du dépôt officiel (`https://github.com/Utaku08`).
 
 Merci d'inclure :

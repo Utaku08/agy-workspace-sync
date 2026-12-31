@@ -77,24 +77,80 @@ def slug_tokens(name: str) -> set[str]:
     return {t for t in tokens if len(t) >= 4}
 
 
+_INSTANT_MARKERS = (".git", ".agent", "AGENTS.md", "CLAUDE.md", "README.md")
+_NEW_PROJECT_RECENT_S = 86400.0
+_DOC_EXTS = frozenset({".md", ".txt", ".rst", ".adoc"})
+
+
 def is_project_dir(path: Path) -> bool:
     if not path.is_dir() or path.name.startswith("."):
         return False
+    for marker in _INSTANT_MARKERS:
+        if (path / marker).exists():
+            return True
     for marker in PROJECT_MARKERS:
         if (path / marker).exists():
             return True
-    code_count = 0
     try:
+        import time
+        now = time.time()
+        if (now - path.stat().st_mtime) <= _NEW_PROJECT_RECENT_S:
+            return True
         with os.scandir(path) as it:
             for entry in it:
+                if entry.name.startswith(".") or entry.name in EXCLUDED_DIRS:
+                    continue
                 if entry.is_file(follow_symlinks=False):
-                    if Path(entry.name).suffix.lower() in CODE_EXTS:
-                        code_count += 1
-                        if code_count >= 2:
-                            return True
+                    ext = Path(entry.name).suffix.lower()
+                    if ext in CODE_EXTS or ext in _DOC_EXTS:
+                        return True
     except OSError:
         return False
     return False
+
+
+def detect_unindexed_projects(cfg: dict[str, Any], known_paths: set[str]) -> list[dict[str, Any]]:
+    """Ultra-fast shallow scandir pass returning newly created projects not yet in last_report.json."""
+    from datetime import datetime, timezone
+
+    known_norm: set[str] = set()
+    for kp in known_paths:
+        try:
+            known_norm.add(os.path.normcase(str(Path(kp).expanduser().resolve(strict=False))))
+        except OSError:
+            known_norm.add(os.path.normcase(str(kp)))
+
+    found: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for raw_root in cfg.get("project_roots", []):
+        root = Path(raw_root).expanduser()
+        if not root.is_dir():
+            continue
+        try:
+            with os.scandir(root) as it:
+                for entry in it:
+                    if entry.name.startswith(".") or entry.name in EXCLUDED_DIRS:
+                        continue
+                    if not entry.is_dir(follow_symlinks=False):
+                        continue
+                    cand = Path(entry.path)
+                    try:
+                        real = os.path.normcase(str(cand.resolve(strict=True)))
+                    except OSError:
+                        continue
+                    if real in known_norm or real in seen:
+                        continue
+                    if not is_project_dir(cand):
+                        continue
+                    seen.add(real)
+                    try:
+                        mtime_iso = datetime.fromtimestamp(entry.stat(follow_symlinks=False).st_mtime, tz=timezone.utc).isoformat()
+                    except OSError:
+                        mtime_iso = ""
+                    found.append({"name": entry.name, "path": str(cand), "mtime_iso": mtime_iso})
+        except OSError:
+            continue
+    return sorted(found, key=lambda x: x["name"].lower())
 
 
 def discover_projects(cfg: dict[str, Any], filter_name: str | None = None) -> list[Path]:

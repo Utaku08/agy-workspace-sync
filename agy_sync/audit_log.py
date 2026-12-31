@@ -47,6 +47,9 @@ _RE_LAN_IP = re.compile(
 _RE_EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _RE_PHONE = re.compile(r"(?<!\w)(?:\+?\d[\d\s().-]{7,18}\d)(?!\w)")
 _RE_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?$")
+_RE_UPDATER_RUN_HEADER = re.compile(
+    r"^===.*?\b(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)\b.*?===$"
+)
 _RE_UPDATER_LINE = re.compile(r"^\[([A-Z_]+)\]\s+([^\s(]+)(?:\s+\(([^)]+)\))?:\s*(.*)$")
 _RE_CLEANUP_LINE = re.compile(
     r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)\s+tier=(\S+)\s+status=(\S+)\s+id=(\S+)\s+freed=(\d+)\s*(.*)$"
@@ -165,9 +168,14 @@ def _read_tail_lines(path: Path, max_lines: int) -> list[str]:
 
 def _parse_legacy_updater_lines() -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
+    current_ts = ""
     for raw in _read_tail_lines(UPDATER_LOG_PATH, _LEGACY_TAIL_LINES):
         line = raw.strip()
         if not line:
+            continue
+        hdr = _RE_UPDATER_RUN_HEADER.match(line)
+        if hdr:
+            current_ts = hdr.group(1)
             continue
         m = _RE_UPDATER_LINE.match(line)
         if m:
@@ -176,7 +184,7 @@ def _parse_legacy_updater_lines() -> list[dict[str, Any]]:
             lvl = "ERROR" if status_u in {"FAILED", "ERROR"} else ("WARN" if "HOLD" in status_u or "SKIP" in status_u else "INFO")
             out.append(
                 {
-                    "ts": "",
+                    "ts": current_ts,
                     "level": lvl,
                     "module": "updater",
                     "code": status_u,
@@ -189,7 +197,7 @@ def _parse_legacy_updater_lines() -> list[dict[str, Any]]:
         else:
             out.append(
                 {
-                    "ts": "",
+                    "ts": current_ts,
                     "level": "INFO",
                     "module": "updater",
                     "code": "LEGACY",
@@ -211,6 +219,8 @@ def _parse_legacy_cleanup_lines() -> list[dict[str, Any]]:
         m = _RE_CLEANUP_LINE.match(line)
         if m:
             ts, tier, status, item_id, _freed, rest = m.groups()
+            if tier == "T2" and item_id == "cmd-sanctuary":
+                continue
             st_low = status.lower()
             lvl = "ERROR" if st_low == "error" else ("WARN" if st_low.startswith("skipped") else "INFO")
             out.append(

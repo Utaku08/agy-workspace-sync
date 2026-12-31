@@ -29,6 +29,7 @@ from .config import (
     _github_headers,
     atomic_write,
 )
+from .credentials_bridge import resolve_github_token_in_memory
 from .platform_compat import IS_LINUX, IS_MACOS, IS_WINDOWS
 from .radar_i18n import (
     RADAR_I18N_TIMEOUT_S,
@@ -1219,6 +1220,10 @@ def discover_github_recommendations(
         min_stars=min_stars,
     )
     headers = {**_github_headers(), "X-GitHub-Api-Version": "2022-11-28"}
+    if cfg.get("auto_detect_credentials", True) and "Authorization" not in headers:
+        _gh_tok, _gh_src = resolve_github_token_in_memory(cfg)
+        if _gh_tok:
+            headers["Authorization"] = f"Bearer {_gh_tok}"
     abort_ev = threading.Event()
     query_results: list[dict[str, Any]] = []
 

@@ -30,11 +30,23 @@ from .platform_compat import IS_MACOS, IS_WINDOWS
 from .radar import discover_github_recommendations, extract_workspace_profile, translate_radar_descriptions_fr
 from .radar_installer import inspect_radar_install_plan, install_radar_tool
 from .remediator import execute_remediation, list_available_remediations
+from .scanner import detect_unindexed_projects
 from .security import atomic_backup_file, audit_mcp_configs, redact_secrets
+from .telemetry_agy import collect_antigravity_telemetry
 from .web_lifecycle import (
     AUTO_SHUTDOWN_BYE_GRACE_S, AUTO_SHUTDOWN_NO_CLIENT_TIMEOUT_S, AUTO_SHUTDOWN_SSE_GRACE_S,
     SSE_KEEPALIVE_S, AutoShutdownController, SSEBroker, WebInstanceRegistry,
     launch_browser as _launch_browser, pump_sse_stream, resolve_auto_shutdown as _resolve_auto_shutdown, shutdown_signal_guard,
+)
+from .web_routes_ext import (
+    handle_credentials_get as _ext_credentials_get,
+    handle_project_optimize as _ext_project_optimize,
+    handle_project_qa as _ext_project_qa,
+    handle_publish_build as _ext_publish_build,
+    handle_publish_ci_logs as _ext_publish_ci_logs,
+    handle_publish_hygiene as _ext_publish_hygiene,
+    handle_publish_run as _ext_publish_run,
+    handle_publish_status as _ext_publish_status,
 )
 
 MAX_BODY_BYTES = 64 * 1024
@@ -77,25 +89,13 @@ def _os_name() -> str:
 
 
 def _serialize_cleanup_item(item: CleanupItem) -> dict[str, Any]:
-    size_mb = round(item.size_bytes / (1024.0 * 1024.0), 1)
     first_path = str(item.paths[0]) if item.paths else item.label
     return {
-        "id": item.id,
-        "tier": item.tier,
-        "safety": item.tier,
-        "category": item.category,
-        "name": item.label,
-        "label": item.label,
-        "path": first_path,
-        "paths": [str(p) for p in item.paths],
-        "size_bytes": item.size_bytes,
-        "size_mb": size_mb,
-        "item_count": item.item_count,
-        "selected_by_default": item.selected_by_default,
-        "busy": item.busy,
-        "busy_reason": item.busy_reason,
-        "copy_paste_cmd": item.copy_paste_cmd,
-        "note": item.note,
+        "id": item.id, "tier": item.tier, "safety": item.tier, "category": item.category,
+        "name": item.label, "label": item.label, "path": first_path, "paths": [str(p) for p in item.paths],
+        "size_bytes": item.size_bytes, "size_mb": round(item.size_bytes / (1024.0 * 1024.0), 1),
+        "item_count": item.item_count, "selected_by_default": item.selected_by_default,
+        "busy": item.busy, "busy_reason": item.busy_reason, "copy_paste_cmd": item.copy_paste_cmd, "note": item.note,
     }
 
 
@@ -399,32 +399,28 @@ class _AgyRequestHandler(http.server.BaseHTTPRequestHandler):
         query = parse_qs(parsed.query, keep_blank_values=False)
         if route == "/":
             self._handle_index()
-        elif route == "/api/state":
-            if self._check_api_token():
-                self._handle_state()
-        elif route == "/api/events":
+            return
+        if route == "/api/events":
             if self._check_api_token(allow_query_or_cookie=True, query=query):
                 self._handle_events(query)
-        elif route == "/api/clean/scan":
-            if self._check_api_token():
-                self._handle_clean_scan()
-        elif route == "/api/config":
-            if self._check_api_token():
-                self._handle_config_get()
-        elif route == "/api/config/export":
-            if self._check_api_token():
-                self._handle_config_export()
-        elif route == "/api/logs":
-            if self._check_api_token():
-                self._handle_logs_get(query)
-        elif route == "/api/remediations":
-            if self._check_api_token():
-                self._handle_remediations_get()
-        elif route == "/api/agents":
-            if self._check_api_token():
-                self._handle_agents_get()
-        else:
+            return
+        get_routes = {
+            "/api/state": self._handle_state,
+            "/api/telemetry": self._handle_telemetry_get,
+            "/api/clean/scan": self._handle_clean_scan,
+            "/api/config": self._handle_config_get,
+            "/api/config/export": self._handle_config_export,
+            "/api/logs": lambda: self._handle_logs_get(query),
+            "/api/remediations": self._handle_remediations_get,
+            "/api/agents": self._handle_agents_get,
+            "/api/credentials": lambda: self._send_json(*_ext_credentials_get(self.app, probe_network=(query.get("probe") or ["0"])[0] == "1")),
+            "/api/publish/status": lambda: self._send_json(*_ext_publish_status(self.app, (query.get("project") or [""])[0])),
+        }
+        handler = get_routes.get(route)
+        if handler is None:
             self._send_error_json(404, "Not found", "NOT_FOUND")
+        elif self._check_api_token():
+            handler()
 
     def do_POST(self) -> None:  # noqa: N802
         if not self._check_host():
@@ -446,6 +442,7 @@ class _AgyRequestHandler(http.server.BaseHTTPRequestHandler):
         routes = {
             "/api/sync": self._handle_sync,
             "/api/sync/cancel": self._handle_sync_cancel,
+            "/api/projects/discover": self._handle_projects_discover,
             "/api/config": self._handle_config_post,
             "/api/config/reset": self._handle_config_reset,
             "/api/clean/run": self._handle_clean_run,
@@ -460,6 +457,12 @@ class _AgyRequestHandler(http.server.BaseHTTPRequestHandler):
             "/api/logs/export": self._handle_logs_export,
             "/api/logs/clear": self._handle_logs_clear,
             "/api/remediate": self._handle_remediate,
+            "/api/project/optimize": lambda b: self._send_json(*_ext_project_optimize(self.app, b)),
+            "/api/project/qa": lambda b: self._send_json(*_ext_project_qa(self.app, b)),
+            "/api/publish/build": lambda b: self._send_json(*_ext_publish_build(self.app, b)),
+            "/api/publish/hygiene": lambda b: self._send_json(*_ext_publish_hygiene(self.app, b)),
+            "/api/publish/run": lambda b: self._send_json(*_ext_publish_run(self.app, b)),
+            "/api/publish/ci-logs": lambda b: self._send_json(*_ext_publish_ci_logs(self.app, b)),
             "/api/shutdown": self._handle_shutdown,
         }
         handler = routes.get(route)
@@ -494,12 +497,26 @@ class _AgyRequestHandler(http.server.BaseHTTPRequestHandler):
     def _handle_state(self) -> None:
         report, projects, toolchain, health_score = _load_report_parts()
         active = self.app.get_active_task()
+        try:
+            cfg = load_or_init_config([])
+            known = {str(p.get("path") or "") for p in projects if isinstance(p, dict) and p.get("path")}
+            new_projects = detect_unindexed_projects(cfg, known) if bool(cfg.get("new_project_watch", True)) else []
+        except Exception:
+            new_projects = []
         self._send_json(200, {
             "ok": True, "has_report": bool(report), "version": VERSION, "portable": PORTABLE_MODE,
             "os": _os_name(), "busy": active is not None, "active_task": active,
             "health_score": health_score, "generated_at": report.get("generated_at") if report else None,
-            "projects": projects, "toolchain": toolchain, "report": report,
+            "projects": projects, "toolchain": toolchain, "report": report, "new_projects": new_projects,
         })
+
+    def _handle_telemetry_get(self) -> None:
+        _, projects, toolchain, _ = _load_report_parts()
+        cfg = load_or_init_config([])
+        agents_info = toolchain.get("agents_discovery") if isinstance(toolchain.get("agents_discovery"), dict) else None
+        mcp_audit = toolchain.get("mcp_audit") if isinstance(toolchain.get("mcp_audit"), dict) and toolchain.get("mcp_audit") else audit_mcp_configs()
+        tel = collect_antigravity_telemetry(projects, agents_info, mcp_audit, cfg)
+        self._send_json(200, {"ok": True, "version": VERSION, "telemetry": tel, **tel})
 
     def _handle_events(self, query: dict[str, list[str]] | None = None) -> None:
         client_id = ((query or {}).get("client_id") or [""])[0]
@@ -753,14 +770,62 @@ class _AgyRequestHandler(http.server.BaseHTTPRequestHandler):
 
     def _handle_sync_cancel(self, _body: dict[str, Any]) -> None:
         cancelling = self.app.cancel_active_task()
-        self._send_json(
-            200,
-            {
-                "ok": True,
-                "cancelling": cancelling,
-                "message": "Annulation demandée." if cancelling else "Aucune analyse active.",
-            },
-        )
+        self._send_json(200, {"ok": True, "cancelling": cancelling, "message": "Annulation demandée." if cancelling else "Aucune analyse active."})
+
+    def _spawn_sync_worker(
+        self, *, mode: str, project_filter: str | None = None, project_names: list[str] | None = None, task_name: str = "sync"
+    ) -> bool:
+        if not self.app.try_claim_task(task_name):
+            return False
+        cancel_ev = threading.Event()
+        self.app.set_cancel_event(cancel_ev)
+        broker, app = self.app.sse_broker, self.app
+        label_target = project_filter or (", ".join(project_names) if project_names else "")
+
+        def _worker() -> None:
+            t0 = time.monotonic()
+
+            def _progress_cb(done_n: int, total_n: int, label: str) -> None:
+                pct = int(round((done_n / total_n) * 90)) if total_n > 0 else 50
+                broker.publish({
+                    "type": "progress", "status": "running", "progress": max(5, min(95, pct)),
+                    "current": done_n, "total": total_n, "done_count": done_n, "project": label,
+                    "elapsed_s": round(time.monotonic() - t0, 1), "message": f"[{done_n}/{total_n}] {label}", "done": False,
+                })
+
+            try:
+                start_msg = f"Analyse {label_target}..." if label_target else "Acquiring lock"
+                record_audit_event("INFO", "web_app", f"Sync started ({mode})", project=label_target, code="SYNC_START")
+                broker.publish({"type": "progress", "status": "running", "progress": 5, "elapsed_s": 0.0, "message": start_msg, "done": False})
+                with WorkspaceLock("agy-workspace-sync") as lock:
+                    if not lock.acquired:
+                        record_audit_event("WARN", "web_app", "Sync blocked: WorkspaceLock busy", project=label_target, code="LOCK_BUSY")
+                        broker.publish({"type": "error", "status": "error", "progress": 0, "message": "WorkspaceLock busy", "done": True})
+                        return
+                    ns = _make_base_ns(json=True, project=project_filter, force=(mode == "force"), forensic=(mode == "forensic"), deep_hash=(mode == "forensic"), radar=False)
+                    results, tc_out, health_score, elapsed_s = execute_sync_run(
+                        ns, progress_cb=_progress_cb, cancel_event=cancel_ev, project_names=project_names
+                    )
+                    if cancel_ev.is_set():
+                        record_audit_event("WARN", "web_app", f"Sync cancelled ({mode})", project=label_target, code="SYNC_CANCELLED")
+                        broker.publish({"type": "cancelled", "status": "cancelled", "progress": 0, "elapsed_s": round(elapsed_s, 2), "message": "Analyse annulée.", "done": True})
+                        return
+                    target_lbl = f"{label_target} ({mode})" if label_target else mode
+                    record_audit_event("INFO", "web_app", f"Sync done ({target_lbl})", detail=f"health={health_score} projects={len(results)} elapsed={elapsed_s:.2f}s", project=label_target, code="SYNC_DONE")
+                    broker.publish({
+                        "type": "done", "status": "done", "progress": 100,
+                        "message": f"Sync ({target_lbl}) complete - Health {health_score}/100", "done": True,
+                        "health_score": health_score, "projects_count": len(results), "elapsed_s": round(elapsed_s, 2),
+                        "synthesis": tc_out.get("last_run_synthesis") if isinstance(tc_out, dict) else None,
+                    })
+            except Exception as exc:
+                record_audit_event("ERROR", "web_app", "Sync failed", project=label_target, code="SYNC_ERROR", exc=exc)
+                broker.publish({"type": "error", "status": "error", "progress": 0, "message": redact_secrets(f"Sync failed: {type(exc).__name__}: {exc}"), "done": True})
+            finally:
+                app.release_task()
+
+        threading.Thread(target=_worker, name=f"agy-{task_name}-{mode}", daemon=True).start()
+        return True
 
     def _handle_sync(self, body: dict[str, Any]) -> None:
         mode = str(body.get("mode") or "quick").strip().lower()
@@ -775,107 +840,26 @@ class _AgyRequestHandler(http.server.BaseHTTPRequestHandler):
                 self._send_error_json(422, "Invalid project filter name", "VALIDATION_ERROR")
                 return
             project_filter = cand
-        if not self.app.try_claim_task("sync"):
+        if not self._spawn_sync_worker(mode=mode, project_filter=project_filter):
             self._send_error_json(409, "Another sync task is already running", "CONFLICT")
             return
-
-        cancel_ev = threading.Event()
-        self.app.set_cancel_event(cancel_ev)
-        broker = self.app.sse_broker
-        app = self.app
-
-        def _worker() -> None:
-            t0 = time.monotonic()
-
-            def _progress_cb(done_n: int, total_n: int, label: str) -> None:
-                elapsed = round(time.monotonic() - t0, 1)
-                pct = int(round((done_n / total_n) * 90)) if total_n > 0 else 50
-                broker.publish(
-                    {
-                        "type": "progress",
-                        "status": "running",
-                        "progress": max(5, min(95, pct)),
-                        "current": done_n,
-                        "total": total_n,
-                        "done_count": done_n,
-                        "project": label,
-                        "elapsed_s": elapsed,
-                        "message": f"[{done_n}/{total_n}] {label}",
-                        "done": False,
-                    }
-                )
-
-            try:
-                start_msg = f"Analyse {project_filter}..." if project_filter else "Acquiring lock"
-                record_audit_event("INFO", "web_app", f"Sync started ({mode})", project=project_filter or "", code="SYNC_START")
-                broker.publish({"type": "progress", "status": "running", "progress": 5, "elapsed_s": 0.0, "message": start_msg, "done": False})
-                with WorkspaceLock("agy-workspace-sync") as lock:
-                    if not lock.acquired:
-                        record_audit_event("WARN", "web_app", "Sync blocked: WorkspaceLock busy", project=project_filter or "", code="LOCK_BUSY")
-                        broker.publish({"type": "error", "status": "error", "progress": 0, "message": "WorkspaceLock busy", "done": True})
-                        return
-                    ns = _make_base_ns(
-                        json=True,
-                        project=project_filter,
-                        force=(mode == "force"),
-                        forensic=(mode == "forensic"),
-                        deep_hash=(mode == "forensic"),
-                        radar=False,
-                    )
-                    results, tc_out, health_score, elapsed_s = execute_sync_run(
-                        ns,
-                        progress_cb=_progress_cb,
-                        cancel_event=cancel_ev,
-                    )
-                    if cancel_ev.is_set():
-                        record_audit_event("WARN", "web_app", f"Sync cancelled ({mode})", project=project_filter or "", code="SYNC_CANCELLED")
-                        broker.publish(
-                            {
-                                "type": "cancelled",
-                                "status": "cancelled",
-                                "progress": 0,
-                                "elapsed_s": round(elapsed_s, 2),
-                                "message": "Analyse annulée.",
-                                "done": True,
-                            }
-                        )
-                        return
-                    target_lbl = f"{project_filter} ({mode})" if project_filter else mode
-                    record_audit_event(
-                        "INFO", "web_app", f"Sync done ({target_lbl})",
-                        detail=f"health={health_score} projects={len(results)} elapsed={elapsed_s:.2f}s",
-                        project=project_filter or "", code="SYNC_DONE",
-                    )
-                    broker.publish(
-                        {
-                            "type": "done",
-                            "status": "done",
-                            "progress": 100,
-                            "message": f"Sync ({target_lbl}) complete - Health {health_score}/100",
-                            "done": True,
-                            "health_score": health_score,
-                            "projects_count": len(results),
-                            "elapsed_s": round(elapsed_s, 2),
-                            "synthesis": tc_out.get("last_run_synthesis") if isinstance(tc_out, dict) else None,
-                        }
-                    )
-            except Exception as exc:
-                record_audit_event("ERROR", "web_app", "Sync failed", project=project_filter or "", code="SYNC_ERROR", exc=exc)
-                broker.publish(
-                    {
-                        "type": "error",
-                        "status": "error",
-                        "progress": 0,
-                        "message": redact_secrets(f"Sync failed: {type(exc).__name__}: {exc}"),
-                        "done": True,
-                    }
-                )
-            finally:
-                app.release_task()
-
-        threading.Thread(target=_worker, name=f"agy-sync-{mode}", daemon=True).start()
         msg = f"Deep scan ({project_filter}) started" if project_filter else f"Sync ({mode}) started"
         self._send_json(202, {"ok": True, "status": "started", "mode": mode, "project": project_filter, "message": msg})
+
+    def _handle_projects_discover(self, body: dict[str, Any]) -> None:
+        cfg = load_or_init_config([])
+        _, projects, _, _ = _load_report_parts()
+        known = {str(p.get("path") or "") for p in projects if isinstance(p, dict) and p.get("path")}
+        new_projects = detect_unindexed_projects(cfg, known)
+        roots = cfg.get("project_roots") if isinstance(cfg.get("project_roots"), list) else []
+        if bool(body.get("index_now", False)) and new_projects:
+            names = [str(np["name"]) for np in new_projects if np.get("name")]
+            if not self._spawn_sync_worker(mode="quick", project_names=names, task_name="discover_index"):
+                self._send_error_json(409, "Another sync task is already running", "CONFLICT")
+                return
+            self._send_json(202, {"ok": True, "new_projects": new_projects, "total_roots": len(roots), "indexing": True, "status": "started", "indexed_targets": names})
+            return
+        self._send_json(200, {"ok": True, "new_projects": new_projects, "total_roots": len(roots), "indexing": False})
 
     def _scan_and_cache_clean(self, cfg: dict[str, Any]) -> dict[str, list[CleanupItem]]:
         buckets = scan_cleanup_targets(cfg)
@@ -1122,21 +1106,11 @@ class _AgyRequestHandler(http.server.BaseHTTPRequestHandler):
         agents_info = discover_coding_agents()
         inventory = discover_installed_plugins_and_skills(agents_info)
         parity = audit_install_parity(APP_ROOT)
-        self._send_json(
-            200,
-            {
-                "ok": True,
-                "agents_info": agents_info,
-                "inventory": inventory,
-                "install_parity": parity,
-                **agents_info,
-                "plugins": inventory["plugins"],
-                "skills": inventory["skills"],
-                "plugins_count": inventory["plugins_count"],
-                "skills_count": inventory["skills_count"],
-                "by_agent": inventory["by_agent"],
-            },
-        )
+        self._send_json(200, {
+            "ok": True, "agents_info": agents_info, "inventory": inventory, "install_parity": parity, **agents_info,
+            "plugins": inventory["plugins"], "skills": inventory["skills"],
+            "plugins_count": inventory["plugins_count"], "skills_count": inventory["skills_count"], "by_agent": inventory["by_agent"],
+        })
 
     def _handle_radar_quick_install(self, body: dict[str, Any]) -> None:
         slug = _is_valid_slug(body.get("repo"))

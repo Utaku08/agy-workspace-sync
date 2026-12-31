@@ -1074,6 +1074,26 @@ def _install_release_tarball(plan: dict[str, Any]) -> dict[str, Any]:
         }
 
 
+def _extract_install_error_detail(err: str, out: str, rc: int) -> str:
+    combined = f"{err}\n{out}".strip()
+    if not combined:
+        return f"rc={rc}"
+    raw_lines = [ln.strip() for ln in combined.splitlines() if ln.strip()]
+    noise_markers = (
+        "a complete log of this run can be found",
+        "npm notice",
+        "npm verbose",
+        "_logs/",
+    )
+    useful = [ln for ln in raw_lines if not any(nm in ln.lower() for nm in noise_markers)]
+    if not useful:
+        return raw_lines[-1][:240]
+    priority_markers = ("e404", "404 not found", "npm error", "npm err!", "error:", "exception:", "permission denied", "eacces")
+    pri = [ln for ln in useful if any(pm in ln.lower() for pm in priority_markers)]
+    chosen = pri[:2] if pri else useful[-2:]
+    return " | ".join(chosen)[:240]
+
+
 def _install_package_cli_or_plugin(plan: dict[str, Any]) -> dict[str, Any]:
     method = str(plan.get("method") or "")
     argv = [str(x) for x in (plan.get("argv") or [])]
@@ -1085,7 +1105,7 @@ def _install_package_cli_or_plugin(plan: dict[str, Any]) -> dict[str, Any]:
     existed_before = bool(bin_name and shutil.which(bin_name))
     rc, out, err = _cfg.run_cmd(argv, timeout_s=240)
     if rc != 0:
-        msg = (err or out).strip().splitlines()[-1][:160] if (err or out).strip() else f"rc={rc}"
+        msg = _extract_install_error_detail(err, out, rc)
         return {"status": "failed", "detail": f"{method} failed: {msg}", "verified_path": None, "version": None}
 
     verified_path: str | None = None

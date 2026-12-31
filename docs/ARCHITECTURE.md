@@ -1,6 +1,6 @@
-# Architecture — Agy-Workspace-Sync (`v9.0.0`)
+# Architecture — Agy-Workspace-Sync (`v9.3.0`)
 
-Agy-Workspace-Sync repose sur une architecture modulaire **100 % Python stdlib (`3.11–3.14+`)**, **23 modules** (`< 1 500` lignes/module), sans dépendance externe à l'exécution et sans cycle d'import (**DAG strict = `0` cycle**).
+Agy-Workspace-Sync repose sur une architecture modulaire **100 % Python stdlib (`3.11–3.14+`)**, **31 modules** (`< 1 500` lignes/module), sans dépendance externe à l'exécution et sans cycle d'import (**DAG strict = `0` cycle**, zéro `from . import`).
 
 ## Graphe de dépendances strict (DAG)
 
@@ -8,7 +8,13 @@ Agy-Workspace-Sync repose sur une architecture modulaire **100 % Python stdlib (
 platform_compat
   <- config
     <- security
-      <- {agent_discovery, audit_log}
+      <- audit_log
+        <- credentials_bridge
+          <- release_hygiene
+            <- {agent_discovery, telemetry_agy}
+              <- project_optimizer
+                <- git_publisher
+                  <- web_routes_ext
         <- web_lifecycle
           <- {forensics, updater}
             <- {radar_i18n, scanner}
@@ -19,12 +25,13 @@ platform_compat
                       <- remediator
                         <- toolchain
                           <- dashboard_assets
-                            <- dashboard
-                              <- reports
-                                <- menu_views
-                                  <- menu
-                                    <- web_app
-                                      <- __init__
+                            <- {dashboard_views, dashboard_publish}
+                              <- dashboard
+                                <- reports
+                                  <- menu_views
+                                    <- menu
+                                      <- web_app
+                                        <- __init__
 ```
 
 > **Invariant :** aucun module bas niveau ne ré-importe le package racine ni un module de couche supérieure. `web_lifecycle.py` référence `config` via `from .config import CONFIG_MOD as _cfg`.
@@ -35,9 +42,13 @@ platform_compat
 | --- | --- |
 | `platform_compat.py` | Abstraction Linux / Windows / macOS (`IS_WINDOWS`, verrous, exécution sans console, mode portable). |
 | `agent_discovery.py` | Découverte dynamique de 12 agents IA, inventaire plugins/skills, racines dynamiques et `audit_install_parity()` (Source/CLI/`.pyz`/`.desktop`/`.deb`). |
-| `config.py` | Constantes (`VERSION = "9.0.0"`, `SCHEMA_VERSION = "9.0"`), chemins XDG/portables, écritures atomiques, validation de config (8 catégories). |
+| `config.py` | Constantes (`VERSION = "9.2.0"`, `SCHEMA_VERSION = "9.2"`), chemins XDG/portables, écritures atomiques, validation de config (10 catégories). |
+| `telemetry_agy.py` | Télémétrie read-only (`?mode=ro`) Antigravity / AGY-Context / Context Mode, quotas, breakdown par projet, anomalies et anonymisation stricte. |
 | `security.py` | Scan DLP/secrets, masquage PII (`redact_secrets`), audits MCP/stockage, sauvegardes atomiques. |
 | `audit_log.py` | Journalisation interne structurée, requêtes `#logs`, exports `.md`/`.json`/`.jsonl`/`.txt`/`llm` anonymisés. |
+| `project_optimizer.py` | Détection multi-stacks (`python`/`rust`/`node`/`kotlin`/`shell`/`web_ui`) et génération idempotente à marqueurs `AGY-AUTO` (`AGENTS.md`, `.agent/*.md`, miroirs, `.git/info/exclude`, budget `HOT`). |
+| `git_publisher.py` | QA T0 isolée, builders allowlistés, preflight strict (`.gitignore`, PII, cycles AST, `gh`/`gpg`), publication Git/GitHub sûre sans `--force` et logs CI anonymisés. |
+| `web_routes_ext.py` | 6 endpoints HTTP/SSE authentifiés pour l'optimiseur IA, le QA T0, le preflight, le build, la publication et les logs CI. |
 | `web_lifecycle.py` | `SSEBroker`, `pump_sse_stream` (détection EOF socket TCP), `AutoShutdownController`, `WebInstanceRegistry` (`web_instance.json` `0o600` + fallback Windows `tasklist`), `shutdown_signal_guard`. |
 | `forensics.py` | Analyse statique 0-Token, détection de verrous fichiers, scores UI et intégration `unslop-anything`. |
 | `updater.py` | Vérification de mises à jour GitHub avec allowlist d'hôtes, redirections sûres et état des skill packs. |
@@ -50,6 +61,8 @@ platform_compat
 | `remediator.py` | Auto-réparations internes ciblées (`chmod 0600`, MCP `disabled: true`, symlinks morts, Doc-Drift, SQLite WAL). |
 | `toolchain.py` | Audit des répertoires importants et de la toolchain dev (`graphify`, `agy-fast`, `context-mode`, `unslop-anything`, `adb`, `rg`, `fd`, `uv`). |
 | `dashboard_assets.py` | Assets embarqués Material Design 3 hors-ligne (CSS, icônes SVG, JS SSE + `sendBeacon`). |
+| `dashboard_views.py` | Vues modulaires M3 (`#telemetry`, bannière nouveaux projets, section toolchain avec `<details id="absent-agents">`). |
+| `dashboard_publish.py` | Vue modulaire M3 **`Release` (`#publish`)** : sélecteur de projet, 7 pilules preflight, QA T0, builders, formulaire de release et logs CI. |
 | `dashboard.py` | Assemblage HTML autonome du tableau de bord M3 et ventilation du score de santé. |
 | `reports.py` | Génération des rapports Markdown/JSON et intégration avec le dashboard. |
 | `menu_views.py` | Vues interactives secondaires du menu TUI. |

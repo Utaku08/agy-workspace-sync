@@ -1,4 +1,4 @@
-"""agy_sync.config — Constants, regexes, schema 9.0 config, atomic I/O, SemVer & WorkspaceLock."""
+"""agy_sync.config — Constants, regexes, schema 9.2 config, atomic I/O, SemVer & WorkspaceLock."""
 from __future__ import annotations
 
 import contextlib
@@ -28,8 +28,8 @@ from .platform_compat import (
     safe_fchmod,
 )
 
-VERSION = "9.0.0"
-SCHEMA_VERSION = "9.0"
+VERSION = "9.3.0"
+SCHEMA_VERSION = "9.3"
 
 ENTRYPOINT_PATH = Path(__file__).resolve().parent.parent / "agy_workspace_sync.py"
 APP_ROOT = get_app_root(ENTRYPOINT_PATH)
@@ -205,8 +205,8 @@ DEFAULT_SKILL_PACKS: dict[str, dict[str, Any]] = {
     "wrappli": {
         "repo": "arikw/wrappli",
         "subdir": "",
-        "mode": "reference_only",
-        "description": "Wrappli Android WebView APK wrapper reference (1 skill)",
+        "mode": "local",
+        "description": "Wrappli Android WebView APK wrapper reference (external repo, no SKILL.md pack)",
         "skills": ["wrappli"],
     },
 }
@@ -612,7 +612,7 @@ def load_or_init_config(extra_roots: list[Path]) -> dict[str, Any]:
                             merged_packs[pk] = pv
                 cfg["skill_packs"] = merged_packs
                 _normalize_loaded_settings(cfg)
-                if prev_schema in {"1.0", "2.0", "3.0", "3.1", "3.2", "3.3", "4.0", "4.2", "5.0", "5.1", "5.2", "6.0", "7.0", "7.1", "8.0"}:
+                if prev_schema in {"1.0", "2.0", "3.0", "3.1", "3.2", "3.3", "4.0", "4.2", "5.0", "5.1", "5.2", "6.0", "7.0", "7.1", "8.0", "9.0", "9.1", "9.2"}:
                     cfg.setdefault("important_dirs", [dict(d) for d in DEFAULT_IMPORTANT_DIRS])
                     imp_list = cfg.get("important_dirs")
                     if isinstance(imp_list, list):
@@ -803,6 +803,10 @@ def build_antigravity_prompt(
 
 
 RE_ENV_VAR_NAME = re.compile(r"^[A-Z_][A-Z0-9_]{1,63}$")
+RE_EMAIL_BASIC = re.compile(r"^[^\s@\r\n\x00]{1,64}@[^\s@\r\n\x00]{1,189}\.[^\s@\r\n\x00]{2,63}$")
+RE_GH_OWNER = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
+RE_GIT_BRANCH = re.compile(r"^[A-Za-z0-9._/-]{1,64}$")
+RE_GPG_KEY_ID = re.compile(r"^([A-Fa-f0-9]{8,40})?$")
 
 SETTINGS_SECTIONS: dict[str, tuple[str, ...]] = {
     "scanning": (
@@ -875,6 +879,32 @@ SETTINGS_SECTIONS: dict[str, tuple[str, ...]] = {
         "desktop_notifications_enabled",
         "auto_redirect_synthesis",
     ),
+    "optimizer": (
+        "opt_auto_generate_agents_md",
+        "opt_mirror_agent_entrypoints",
+        "opt_hot_max_lines",
+        "opt_enabled_tools",
+        "opt_auto_exclude_git_info",
+    ),
+    "publish": (
+        "git_author_name",
+        "git_author_email",
+        "github_default_owner",
+        "github_default_visibility",
+        "github_default_branch",
+        "release_block_on_pii",
+        "release_block_on_cycles",
+        "release_block_on_tests_fail",
+        "release_clean_old_dist",
+        "release_watch_ci",
+        "release_download_assets",
+        "release_update_repo_meta",
+        "gpg_sign_tags",
+        "gpg_key_id",
+        "auto_detect_credentials",
+        "release_scan_artifacts",
+        "privacy_blocked_terms",
+    ),
 }
 
 _SETTINGS_BOOL_KEYS = frozenset(
@@ -899,6 +929,20 @@ _SETTINGS_BOOL_KEYS = frozenset(
         "desktop_notifications_enabled",
         "dynamic_agent_discovery",
         "auto_redirect_synthesis",
+        "telemetry_enabled",
+        "new_project_watch",
+        "opt_auto_generate_agents_md",
+        "opt_auto_exclude_git_info",
+        "release_block_on_pii",
+        "release_block_on_cycles",
+        "release_block_on_tests_fail",
+        "release_clean_old_dist",
+        "release_watch_ci",
+        "release_download_assets",
+        "release_update_repo_meta",
+        "gpg_sign_tags",
+        "auto_detect_credentials",
+        "release_scan_artifacts",
     }
 )
 _SETTINGS_INT_RANGES: dict[str, tuple[int, int]] = {
@@ -920,6 +964,7 @@ _SETTINGS_INT_RANGES: dict[str, tuple[int, int]] = {
     "log_retention_days": (1, 365),
     "llm_export_max_lines": (20, 2000),
     "web_default_port": (0, 65535),
+    "opt_hot_max_lines": (80, 300),
 }
 _SETTINGS_FLOAT_RANGES: dict[str, tuple[float, float]] = {
     "cleanup_tmp_min_age_hours": (0.0, 8760.0),
@@ -934,6 +979,7 @@ _SETTINGS_ENUMS: dict[str, tuple[frozenset[str], str]] = {
         frozenset({"overview", "projects", "cleaner", "toolchain", "radar", "logs", "settings", "about"}),
         "lower",
     ),
+    "github_default_visibility": (frozenset({"public", "private"}), "lower"),
 }
 _SETTINGS_STR_LISTS: dict[str, tuple[int, bool, bool]] = {
     # key -> (max_items, lowercase, disallow_slashes)
@@ -942,14 +988,19 @@ _SETTINGS_STR_LISTS: dict[str, tuple[int, bool, bool]] = {
     "excluded_dirs_extra": (100, False, True),
     "dlp_allowlist_paths": (200, False, False),
     "radar_custom_blocked_terms": (200, True, False),
+    "privacy_blocked_terms": (100, False, False),
 }
 VALID_RADAR_ECOSYSTEMS = frozenset(
     {"antigravity", "claude-code", "codex", "gemini-cli", "cursor", "windsurf", "opencode", "mcp", "dev-cli"}
 )
 VALID_MIRROR_AGENTS = frozenset({"antigravity", "claude-code", "codex"})
+VALID_OPT_MIRROR_AGENTS = frozenset({"antigravity", "claude-code", "codex", "cursor", "windsurf"})
+VALID_OPT_TOOLS = frozenset({"graphify", "agy-fast", "context-mode", "unslop-anything", "ponytail"})
 _SETTINGS_ENUM_LISTS: dict[str, tuple[frozenset[str], int, bool]] = {
     "radar_ecosystems": (VALID_RADAR_ECOSYSTEMS, 12, False),
     "radar_install_mirror_agents": (VALID_MIRROR_AGENTS, 6, False),
+    "opt_mirror_agent_entrypoints": (VALID_OPT_MIRROR_AGENTS, 5, True),
+    "opt_enabled_tools": (VALID_OPT_TOOLS, 5, True),
 }
 
 
@@ -1017,6 +1068,32 @@ def _default_settings_map() -> dict[str, Any]:
         "web_app_window_mode": True,
         "desktop_notifications_enabled": True,
         "auto_redirect_synthesis": True,
+        "telemetry_enabled": True,
+        "new_project_watch": True,
+        # optimizer
+        "opt_auto_generate_agents_md": True,
+        "opt_mirror_agent_entrypoints": ["antigravity", "claude-code", "codex"],
+        "opt_hot_max_lines": 190,
+        "opt_enabled_tools": ["graphify", "agy-fast", "context-mode", "unslop-anything", "ponytail"],
+        "opt_auto_exclude_git_info": True,
+        # publish
+        "git_author_name": "Johan Crokaert",
+        "git_author_email": "agata.sensei@gmail.com",
+        "github_default_owner": "Utaku08",
+        "github_default_visibility": "public",
+        "github_default_branch": "main",
+        "release_block_on_pii": True,
+        "release_block_on_cycles": True,
+        "release_block_on_tests_fail": True,
+        "release_clean_old_dist": True,
+        "release_watch_ci": True,
+        "release_download_assets": True,
+        "release_update_repo_meta": True,
+        "gpg_sign_tags": False,
+        "gpg_key_id": "",
+        "auto_detect_credentials": True,
+        "release_scan_artifacts": True,
+        "privacy_blocked_terms": [],
     }
 
 
@@ -1055,6 +1132,8 @@ def _normalize_loaded_settings(cfg: dict[str, Any]) -> None:
             item = x.strip()
             if not item or "\x00" in item:
                 continue
+            if lk == "privacy_blocked_terms" and (len(item) < 2 or len(item) > 200 or "\r" in item or "\n" in item):
+                continue
             if no_slashes and ("/" in item or "\\" in item):
                 continue
             cleaned.append(item.lower() if lower_case else item)
@@ -1075,6 +1154,21 @@ def _normalize_loaded_settings(cfg: dict[str, Any]) -> None:
         cfg["llm_target_model_hint"] = defaults["llm_target_model_hint"]
     else:
         cfg["llm_target_model_hint"] = hint_s
+    author_name = cfg.get("git_author_name", defaults["git_author_name"])
+    an_s = author_name.strip() if isinstance(author_name, str) else ""
+    cfg["git_author_name"] = an_s if (1 <= len(an_s) <= 120 and not any(ch in an_s for ch in ("\r", "\n", "\x00"))) else defaults["git_author_name"]
+    author_email = cfg.get("git_author_email", defaults["git_author_email"])
+    ae_s = author_email.strip() if isinstance(author_email, str) else ""
+    cfg["git_author_email"] = ae_s if (len(ae_s) <= 254 and RE_EMAIL_BASIC.fullmatch(ae_s)) else defaults["git_author_email"]
+    owner = cfg.get("github_default_owner", defaults["github_default_owner"])
+    ow_s = owner.strip() if isinstance(owner, str) else ""
+    cfg["github_default_owner"] = ow_s if RE_GH_OWNER.fullmatch(ow_s) else defaults["github_default_owner"]
+    branch = cfg.get("github_default_branch", defaults["github_default_branch"])
+    br_s = branch.strip() if isinstance(branch, str) else ""
+    cfg["github_default_branch"] = br_s if (RE_GIT_BRANCH.fullmatch(br_s) and not br_s.startswith("/") and not br_s.endswith("/") and ".." not in br_s) else defaults["github_default_branch"]
+    gpg_id = cfg.get("gpg_key_id", defaults["gpg_key_id"])
+    gp_s = gpg_id.strip() if isinstance(gpg_id, str) else ""
+    cfg["gpg_key_id"] = gp_s if RE_GPG_KEY_ID.fullmatch(gp_s) else defaults["gpg_key_id"]
 
 
 def update_config_validated(patch: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
@@ -1132,6 +1226,10 @@ def update_config_validated(patch: dict[str, Any]) -> tuple[dict[str, Any], list
                     errors.append(f"{key} must not contain null bytes")
                     bad = True
                     break
+                if key == "privacy_blocked_terms" and (len(s) < 2 or len(s) > 200 or "\r" in s or "\n" in s):
+                    errors.append("privacy_blocked_terms entries must be single-line strings (2..200 chars)")
+                    bad = True
+                    break
                 if no_slashes and ("/" in s or "\\" in s):
                     errors.append(f"{key} entries must be directory names without slashes")
                     bad = True
@@ -1164,6 +1262,36 @@ def update_config_validated(patch: dict[str, Any]) -> tuple[dict[str, Any], list
             s = val.strip() if isinstance(val, str) else ""
             if not s or len(s) > 120 or any(ch in s for ch in ("\r", "\n", "\x00")):
                 errors.append("llm_target_model_hint must be a single-line string (1..120 chars)")
+            else:
+                updates[key] = s
+        elif key == "git_author_name":
+            s = val.strip() if isinstance(val, str) else ""
+            if not s or len(s) > 120 or any(ch in s for ch in ("\r", "\n", "\x00")):
+                errors.append("git_author_name must be a non-empty single-line string (1..120 chars)")
+            else:
+                updates[key] = s
+        elif key == "git_author_email":
+            s = val.strip() if isinstance(val, str) else ""
+            if not s or len(s) > 254 or not RE_EMAIL_BASIC.fullmatch(s):
+                errors.append("git_author_email must be a valid email address")
+            else:
+                updates[key] = s
+        elif key == "github_default_owner":
+            s = val.strip() if isinstance(val, str) else ""
+            if not RE_GH_OWNER.fullmatch(s):
+                errors.append("github_default_owner must match ^[A-Za-z0-9_.-]{1,64}$")
+            else:
+                updates[key] = s
+        elif key == "github_default_branch":
+            s = val.strip() if isinstance(val, str) else ""
+            if not RE_GIT_BRANCH.fullmatch(s) or s.startswith("/") or s.endswith("/") or ".." in s:
+                errors.append("github_default_branch must match ^[A-Za-z0-9._/-]{1,64}$ without leading/trailing '/' or '..'")
+            else:
+                updates[key] = s
+        elif key == "gpg_key_id":
+            s = val.strip() if isinstance(val, str) else ""
+            if not RE_GPG_KEY_ID.fullmatch(s):
+                errors.append("gpg_key_id must be empty or 8..40 hexadecimal characters")
             else:
                 updates[key] = s
         else:

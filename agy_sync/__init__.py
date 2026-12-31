@@ -1,4 +1,4 @@
-"""agy_sync v9.0.0 — Modular 0-token workspace forensic & toolchain package."""
+"""agy_sync v9.2.0 — Modular 0-token workspace forensic & toolchain package."""
 from __future__ import annotations
 
 from .agent_discovery import (
@@ -25,6 +25,7 @@ from .config import (
     parse_semver,
     run_cmd,
 )
+from .credentials_bridge import discover_credentials
 from .forensics import (
     analyze_file_forensics,
     compute_ui_score,
@@ -36,11 +37,25 @@ from .forensics import (
     recommend_skills_for_project,
     run_unslop_detector,
 )
+from .git_publisher import (
+    execute_publish,
+    preflight_publish,
+    run_project_build,
+    run_project_qa,
+)
 from .menu import (
     execute_sync_run,
     execute_toolchain_only_run,
     process_project,
     run_interactive_menu,
+)
+from .project_optimizer import (
+    detect_project_stack,
+    optimize_project_for_ai,
+)
+from .release_hygiene import (
+    audit_built_artifacts_hygiene,
+    audit_source_and_staged_hygiene,
 )
 from .remediator import (
     execute_remediation,
@@ -56,6 +71,7 @@ from .reports import (
 from .scanner import (
     audit_agent_docs_and_hygiene,
     compute_delta,
+    detect_unindexed_projects,
     discover_linked_home_paths,
     discover_projects,
     extract_custom_notes,
@@ -66,6 +82,7 @@ from .scanner import (
     scan_source_tree,
     slug_tokens,
 )
+from .telemetry_agy import collect_antigravity_telemetry
 from .toolchain import (
     audit_important_directories,
     audit_skills_and_plugins,
@@ -94,21 +111,28 @@ __all__ = [
     "atomic_install_binary",
     "atomic_write",
     "audit_agent_docs_and_hygiene",
+    "audit_built_artifacts_hygiene",
     "audit_important_directories",
     "audit_install_parity",
     "audit_skills_and_plugins",
+    "audit_source_and_staged_hygiene",
     "check_github_updates_parallel",
     "check_global_toolchain",
     "classify_binary_origin",
+    "collect_antigravity_telemetry",
     "compute_delta",
     "compute_ui_score",
     "compute_workspace_health_score",
     "create_web_server",
+    "detect_project_stack",
+    "detect_unindexed_projects",
     "discover_coding_agents",
+    "discover_credentials",
     "discover_dynamic_project_roots",
     "discover_installed_plugins_and_skills",
     "discover_linked_home_paths",
     "discover_projects",
+    "execute_publish",
     "execute_remediation",
     "execute_sync_run",
     "execute_toolchain_only_run",
@@ -128,7 +152,9 @@ __all__ = [
     "load_or_init_config",
     "load_skill_packs_state",
     "notify_desktop",
+    "optimize_project_for_ai",
     "parse_semver",
+    "preflight_publish",
     "print_summary",
     "process_project",
     "query_audit_logs",
@@ -139,6 +165,8 @@ __all__ = [
     "run_cmd",
     "run_graphify_step",
     "run_interactive_menu",
+    "run_project_build",
+    "run_project_qa",
     "run_unslop_detector",
     "run_web_app",
     "save_skill_packs_state",

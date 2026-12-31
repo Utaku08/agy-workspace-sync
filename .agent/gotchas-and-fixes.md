@@ -99,3 +99,20 @@
 - **Dashboard HTML payload budget:** v9.0 Multi-Agent Discovery grid, Plugins/Skills inventory, Parity card, and Post-Scan Synthesis pushed generated HTML from `<130 KiB` to `140,471` bytes (~`137 KiB`); budget updated to `<160 KiB`.
 - **`--parity-check` exit code:** intentionally exits `1` when installed targets are `OUT_OF_SYNC` (useful as a CI/release gate before running `sync_all_installs.sh`).
 - **`web_app.py` line budget:** grew to `1,408L` after adding `/api/agents`, `/api/radar/quick-install`, `/api/parity/sync`; still under `<1,450L` invariant.
+
+## v9.1.0 (2026-12-31) — REX
+- **Read-only SQLite on live plugin DBs (`?mode=ro`, `timeout=0.5`):** `agy_sync/telemetry_agy.py` opens `pricing_ledger_v1.sqlite` and `~/.context-mode/context.db` strictly read-only with URI `?mode=ro` and short timeout to avoid blocking or corrupting active Antigravity/Context-Mode writers.
+- **No `src/ <-> tests/` doc-drift auto-replace:** `remediator._fix_doc_drift_ref` now refuses cross-boundary (`src/` vs `test/`) and impl/test basename swaps, returning `manual_review` so missing source references are never rewritten to test files.
+- **`dashboard_views.py` split (`< 400L`):** Extracted `#telemetry`, `#new-proj-banner`, and `#toolchain` (with collapsed `<details id="absent-agents">`) into `agy_sync/dashboard_views.py` (`dashboard_assets <- dashboard_views <- dashboard`, 0 cycles).
+- **Redaction & auth bugs caught by tests:** Added `_RE_SECRET_TOKEN` in `telemetry_agy._sanitize_text()` for short provider tokens (`ghp_...`/`sk_...`/`AIza_...`), and fixed 3 `load_or_init_config()` calls missing `[]` in `agy_sync/web_app.py`.
+
+## v9.2.0 REX (2026-12-31)
+- **Module splits (`MONO = 0`)**: Extracting `agy_sync/web_routes_ext.py` (291L) and `agy_sync/dashboard_publish.py` (181L) alongside `project_optimizer.py` (496L) and `git_publisher.py` (632L) kept all 29 modules strictly `< 1,500L` (max `radar.py` 1,439L) with `0` AST import cycles.
+- **Idempotent `<!-- AGY-AUTO:START/END -->` markers**: `project_optimizer.py` merges only inside auto blocks, preserving custom user lines outside the markers and creating `.bak.<ts>` backups under `WorkspaceLock` before every rewrite.
+- **Zero-force divergence-safe publish**: `git_publisher.execute_publish()` never invokes `git push --force`, runs `git fetch --tags` + `git merge --autostash` (aborting cleanly on conflict), blocks staged `dist/` or `.env`, and skips `.agy-portable/` in `_scan_pii_quick()`.
+- **UI copy hygiene**: Replacing an em-dash (`—`) in `agy_sync/dashboard_views.py` empty-state quota copy cleared the lone `detect.js` minor finding (`0 / 0 / 0`).
+
+## v9.3.0 REX (2026-12-31)
+- **`from . import` creating Graphify `__init__` cycles:** Even when Python imports succeed at runtime, `from . import config` inside `telemetry_agy.py` creates a package-level edge back to `agy_sync/__init__.py`. Replaced with `from .config import CONFIG_MOD as _cfg` (reading `_cfg.HOME` dynamically so `mock.patch.object(config, "HOME", ...)` still works) and enforced `0` `from . import` statements in `test_cross_platform_v6.py` and `test_web_app_v7.py`.
+- **RAM-only credentials bridge (`credentials_bridge.py`):** Tokens from `gh`, `ENV`, `hosts.yml`, `.git-credentials`, `.netrc`, and LLM env vars are returned strictly masked in public/API dicts (`{id, provider, source, available, masked, scopes, writable}`). Raw tokens stay in RAM and subprocess `env` (`GIT_TERMINAL_PROMPT=0`), never argv, logs, or JSON.
+- **APK/ZIP internal hygiene scan (`release_hygiene.py`):** Fixed swapped argument order `scan_text_for_secrets(rel_label, text)` caught by `pytest`; source and packaged artifacts (`.apk`, `.zip`, `.pyz`, `.deb`, `.tar.gz`/`.tgz`) now block secrets, forbidden filenames, personal home paths, and `privacy_blocked_terms`, while `tests/test_*.py` fixtures produce non-blocking warnings.

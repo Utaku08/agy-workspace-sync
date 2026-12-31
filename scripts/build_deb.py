@@ -19,7 +19,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PKG_NAME = "agy-workspace-sync"
-MAINTAINER = "Johan Crokaert <crokaertjohan@gmail.com>"
+MAINTAINER = "Johan Crokaert <agata.sensei@gmail.com>"
 HOMEPAGE = "https://github.com/Utaku08/agy-workspace-sync"
 EXCLUDED_PARTS = (".git", ".agent", "__pycache__", ".pytest_cache", ".agy-portable")
 

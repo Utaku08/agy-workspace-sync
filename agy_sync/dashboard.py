@@ -11,6 +11,8 @@ from typing import Any
 
 from .config import CONFIG_MOD as _cfg
 from .dashboard_assets import ICONS as _ICONS, build_css as _build_css, build_js as _build_js
+from .dashboard_publish import build_publish_section as _build_publish_section
+from .dashboard_views import build_new_project_banner as _build_new_proj_banner, build_telemetry_section as _build_telemetry_section, build_toolchain_section as _build_toolchain_section
 from .remediator import list_available_remediations
 from .toolchain import compute_health_breakdown
 
@@ -26,11 +28,7 @@ def _strip_scheme(val: Any) -> str:
 
 
 def _avg_ui(projs: list[dict[str, Any]]) -> int | None:
-    vals = [
-        int(p["ui_score"])
-        for p in projs
-        if isinstance(p, dict) and isinstance(p.get("ui_score"), (int, float))
-    ]
+    vals = [int(p["ui_score"]) for p in projs if isinstance(p, dict) and isinstance(p.get("ui_score"), (int, float))]
     return round(sum(vals) / len(vals)) if vals else None
 
 
@@ -252,6 +250,8 @@ _CFG_CATS: tuple[tuple[str, str, str], ...] = (
     ("updates", "Mises à jour", "Mises à jour & GitHub"),
     ("radar", "Radar", "Radar GitHub & Traduction FR"),
     ("ui", "Interface", "Interface, Web & Notifications"),
+    ("optimizer", "Optimisation IA", "Optimisation IA & Couche HOT"),
+    ("publish", "Publication", "Publication Git & GitHub"),
 )
 
 _CFG_SCHEMA: dict[str, tuple[tuple[Any, ...], ...]] = {
@@ -322,6 +322,32 @@ _CFG_SCHEMA: dict[str, tuple[tuple[Any, ...], ...]] = {
         ("bool", "auto_redirect_synthesis", "Ouvrir la Synthèse en fin d'analyse", "Bascule automatiquement vers la vue Synthèse après un scan."),
         ("bool", "desktop_notifications_enabled", "Notifications bureau", "Affiche une alerte en fin de tâche."),
     ),
+    "optimizer": (
+        ("bool", "opt_auto_generate_agents_md", "Générer AGENTS.md automatiquement", "Maintient le bloc AGY-AUTO dans AGENTS.md sans écraser vos notes."),
+        ("list", "opt_mirror_agent_entrypoints", "Miroirs agents IA (1 par ligne)", "Valeurs : antigravity, claude-code, codex, cursor, windsurf."),
+        ("int", "opt_hot_max_lines", "Budget max couche HOT", "Plafond de lignes des fichiers d'entrée IA.", None, 80, 300, "", "L"),
+        ("list", "opt_enabled_tools", "Outils IA actifs (1 par ligne)", "Valeurs : graphify, agy-fast, context-mode, unslop-anything, ponytail."),
+        ("bool", "opt_auto_exclude_git_info", "Exclure .agent/ dans .git/info/exclude", "Garde le dépôt propre sans modifier .gitignore."),
+    ),
+    "publish": (
+        ("str", "git_author_name", "Nom auteur Git", "Utilisé si user.name local est vide.", None, "Johan Crokaert"),
+        ("str", "git_author_email", "Email auteur Git", "Utilisé si user.email local est vide.", None, "agata.sensei@gmail.com"),
+        ("str", "github_default_owner", "Propriétaire GitHub par défaut", "Compte ou organisation cible.", None, "Utaku08"),
+        ("select", "github_default_visibility", "Visibilité GitHub par défaut", "Appliquée lors de la création de dépôt.", None, (("public", "Public"), ("private", "Privé"))),
+        ("str", "github_default_branch", "Branche Git par défaut", "Branche principale de synchronisation.", None, "main"),
+        ("bool", "release_block_on_pii", "Bloquer si fuite PII ou secret", "Empêche toute publication si un secret est détecté."),
+        ("bool", "release_block_on_cycles", "Bloquer si cycles d'import", "Exige 0 cycle AST avant publication."),
+        ("bool", "release_block_on_tests_fail", "Bloquer si les portes QA échouent", "Empêche la publication si un contrôle T0 échoue."),
+        ("bool", "release_clean_old_dist", "Nettoyer les anciens artefacts dist/", "Purge les anciennes versions avant le build."),
+        ("bool", "release_watch_ci", "Suivre CI après push", "Surveille gh run watch automatiquement."),
+        ("bool", "release_download_assets", "Télécharger les artefacts Release", "Récupère .exe/.deb et vérifie SHA256SUMS."),
+        ("bool", "release_update_repo_meta", "Mettre à jour About et Topics GitHub", "Synchronise description et topics via gh CLI."),
+        ("bool", "gpg_sign_tags", "Signer les tags et sommes GPG", "Exige une clé GPG locale prête."),
+        ("str", "gpg_key_id", "Identifiant de clé GPG (optionnel)", "Vide ou 8 à 40 caractères hexadécimaux.", None, ""),
+        ("bool", "auto_detect_credentials", "Détecter les identifiants (RAM seule)", "Inventorie gh, ENV, .git-credentials, SSH, GPG et clés LLM sans persistance."),
+        ("bool", "release_scan_artifacts", "Scanner les artefacts (.apk, .deb, .zip, .pyz)", "Bloque la publication si un secret ou chemin privé apparaît dans un paquet."),
+        ("list", "privacy_blocked_terms", "Termes privés bloqués (1 par ligne)", "Chaînes interdites dans le code source et les artefacts (2 à 200 car.)."),
+    ),
 }
 
 
@@ -358,6 +384,13 @@ def _build_settings_section(cfg_snap: dict[str, Any], live_mode: bool) -> str:
         ),
         "updates": f'<h4>Dépôts suivis (github_repos)</h4><ul id="cfg-repos-list" class="cfg-list">{repos_li}</ul>',
         "radar": f'<h4>Dépôts ignorés (radar_ignored_repos)</h4><ul id="cfg-ignored-list" class="cfg-list">{ignored_li}</ul>',
+        "publish": (
+            '<div class="cfg-field"><span class="cfg-ro-lbl">Statut authentification gh CLI (lecture seule)</span>'
+            '<div class="chip-row">'
+            f'<span id="cfg-gh-status" class="pill muted">{"Vérification gh auth..." if live_mode else "Vérifiez via : gh auth status"}</span>'
+            "</div>"
+            '<small class="cfg-hint">Aucun token n\'est saisi ni stocké ici. Authentifiez-vous uniquement via <code>gh auth login</code>.</small></div>'
+        ),
     }
     cards = "".join(
         f'<article class="m3-card cfg-card" data-cfg-cat="{cid}"><h3>{esc(title)}</h3>'
@@ -395,7 +428,7 @@ def _build_about_section() -> str:
         f'<section id="about" class="view" aria-labelledby="about-h"><div class="sec-head"><h2 id="about-h">À propos</h2><span class="pill primary">v{esc(_cfg.VERSION)}</span></div>'
         '<div class="two-col"><article class="m3-card"><h3>Développement &amp; Contact</h3><dl class="about-dl">'
         '<dt>Développement</dt><dd><strong>Crokaert Johan</strong></dd>'
-        '<dt>Email</dt><dd><a href="mailto:crokaertjohan@gmail.com">crokaertjohan@gmail.com</a></dd>'
+        '<dt>Email</dt><dd><a href="mailto:agata.sensei@gmail.com">agata.sensei@gmail.com</a></dd>'
         '<dt>Téléphone</dt><dd><a href="tel:+32498561036">0498/56.10.36</a></dd>'
         f'<dt>GitHub</dt><dd><a class="m3-btn m3-btn-tonal m3-btn-sm" href="https://github.com/Utaku08" target="_blank" rel="noopener noreferrer">{_ICONS["github"]}<span>github.com/Utaku08</span></a></dd>'
         '</dl></article><article class="m3-card"><h3>Spécifications techniques</h3><dl class="about-dl">'
@@ -403,146 +436,6 @@ def _build_about_section() -> str:
         '<dt>Architecture</dt><dd>Python stdlib, 0 dépendance externe</dd>'
         '<dt>Raccourcis</dt><dd><kbd>1</kbd> à <kbd>9</kbd> vues, <kbd>/</kbd> recherche, <kbd>t</kbd> thème, <kbd>Échap</kbd> fermer</dd>'
         '</dl></article></div></section>'
-    )
-
-
-_AGENT_LABELS: tuple[tuple[str, str], ...] = (
-    ("antigravity", "Google Antigravity"),
-    ("gemini-cli", "Gemini CLI"),
-    ("claude-code", "Claude Code"),
-    ("codex", "OpenAI Codex CLI"),
-    ("cursor", "Cursor"),
-    ("windsurf", "Windsurf"),
-    ("opencode", "OpenCode"),
-    ("cline", "Cline"),
-    ("roo-code", "Roo Code"),
-    ("aider", "Aider"),
-    ("vscode-copilot", "VS Code Copilot"),
-    ("continue", "Continue"),
-)
-_PARITY_LABELS: tuple[tuple[str, str], ...] = (
-    ("source", "Source"),
-    ("user_cli", "CLI ~/.local/bin/agy-sync"),
-    ("portable_pyz", "Portable .pyz"),
-    ("desktop_shortcut", "Lanceur .desktop"),
-    ("system_deb", "Paquet .deb"),
-)
-
-
-def _build_toolchain_section(
-    toolchain: dict[str, Any],
-    mcp_status: str,
-    mcp_html: str,
-    dlp_total: int,
-    dlp_html: str,
-    toolchain_actions_html: str,
-    live_mode: bool,
-) -> str:
-    esc = _esc
-    ad = toolchain.get("agents_discovery") if isinstance(toolchain.get("agents_discovery"), dict) else {}
-    ag_map = ad.get("agents") if isinstance(ad.get("agents"), dict) else {}
-    by_ag = ad.get("by_agent") if isinstance(ad.get("by_agent"), dict) else {}
-    plugins = [p for p in (ad.get("plugins") or []) if isinstance(p, dict)]
-    skills = [s for s in (ad.get("skills") or []) if isinstance(s, dict)]
-    parity = toolchain.get("install_parity") if isinstance(toolchain.get("install_parity"), dict) else {}
-
-    ordered_ids = [aid for aid, _ in _AGENT_LABELS]
-    for k in ag_map:
-        if k not in ordered_ids:
-            ordered_ids.append(str(k))
-    label_map = dict(_AGENT_LABELS)
-    det_cnt = sum(1 for k in ordered_ids if isinstance(ag_map.get(k), dict) and ag_map[k].get("installed"))
-    tot_cnt = len(ag_map) if ag_map else len(_AGENT_LABELS)
-    tiles: list[str] = []
-    if ag_map:
-        sorted_ids = sorted(
-            [k for k in ordered_ids if isinstance(ag_map.get(k), dict)],
-            key=lambda k: (0 if ag_map[k].get("installed") else 1, 0 if k == "antigravity" else 1, k),
-        )
-        for aid in sorted_ids:
-            ag = ag_map[aid]
-            inst = bool(ag.get("installed"))
-            nm = str(ag.get("name") or label_map.get(aid, aid))
-            cnts = by_ag.get(aid) if isinstance(by_ag.get(aid), dict) else {}
-            pc, sc = int(cnts.get("plugins") or 0), int(cnts.get("skills") or 0)
-            bin_s = str(ag.get("binary") or "")
-            ver_txt = str(ag.get("version") or (Path(bin_s).name if bin_s else "-"))
-            paths = list(ag.get("config_paths") or []) + list(ag.get("skill_dirs") or []) + list(ag.get("mcp_configs") or [])
-            uniq_p = list(dict.fromkeys(str(p) for p in paths if p))[:2]
-            p_html = "".join(f"<code>{esc(p)}</code>" for p in uniq_p) or '<span class="muted">Aucun chemin détecté</span>'
-            tiles.append(
-                f'<div class="agent-tile {"is-inst" if inst else "is-abs"}">'
-                f'<div class="agent-top"><strong>{esc(nm)}</strong>'
-                f'<span class="pill {"ok" if inst else "muted"}">{"Installé" if inst else "Absent"}</span></div>'
-                f'<div class="muted num">{esc(ver_txt)} | {pc} plugin(s), {sc} skill(s)</div>'
-                f'<div class="agent-paths">{p_html}</div></div>'
-            )
-    agents_grid_html = f'<div id="agents-grid" class="agents-grid">{"".join(tiles) if tiles else "<p class=\"muted\">Aucun agent IA sondé lors de cette analyse.</p>"}</div>'
-
-    inv_rows: list[str] = []
-    for p in plugins:
-        aid, pnm = str(p.get("agent") or "other"), str(p.get("name") or "?")
-        pver, psrc = str(p.get("version") or ""), str(p.get("source") or "")
-        ppath, pst = str(p.get("path") or ""), str(p.get("status") or "active")
-        extra = ('<span class="pill ok">MCP</span>' if p.get("has_mcp") else "") + ('<span class="pill err">lien cassé</span>' if pst == "broken_symlink" else "")
-        blob = f"{pnm} {aid} {pver} {psrc} {ppath} plugin".lower()
-        inv_rows.append(
-            f'<li class="inv-row" data-agent="{esc(aid)}" data-search="{esc(blob)}"><div class="inv-main">'
-            f'<span class="pill primary">Plugin</span><strong>{esc(pnm)}</strong><span class="tag">{esc(aid)}</span>'
-            f'{f"<span class=\"tag\">{esc(pver)}</span>" if pver else ""}{f"<span class=\"tag\">{esc(psrc)}</span>" if psrc else ""}{extra}</div>'
-            f'<code class="inv-path">{esc(ppath)}</code></li>'
-        )
-    for s in skills:
-        aid, snm = str(s.get("agent") or "other"), str(s.get("name") or "?")
-        spack, spath = str(s.get("pack") or ""), str(s.get("path") or "")
-        extra = ('<span class="pill ok">miroir</span>' if s.get("is_mirrored") else "") + ('<span class="tag">symlink</span>' if s.get("symlink_target") else "")
-        blob = f"{snm} {aid} {spack} {spath} skill".lower()
-        inv_rows.append(
-            f'<li class="inv-row" data-agent="{esc(aid)}" data-search="{esc(blob)}"><div class="inv-main">'
-            f'<span class="pill tertiary">Skill</span><strong>{esc(snm)}</strong><span class="tag">{esc(aid)}</span>'
-            f'{f"<span class=\"tag\">{esc(spack)}</span>" if spack else ""}{extra}</div>'
-            f'<code class="inv-path">{esc(spath)}</code></li>'
-        )
-    inv_chips = "".join(
-        f'<button type="button" class="m3-chip inv-flt" data-inv-agent="{v}" aria-pressed="{"true" if v == "all" else "false"}">{lbl}</button>'
-        for v, lbl in (("all", "Tous"), ("antigravity", "Antigravity"), ("claude-code", "Claude Code"), ("codex", "Codex"), ("other", "Autres"))
-    )
-
-    p_targets = parity.get("targets") if isinstance(parity.get("targets"), dict) else {}
-    outdated = list(parity.get("outdated_targets") or [])
-    if not p_targets:
-        p_badge_cls, p_badge_txt = "muted", "Non mesuré"
-    elif outdated:
-        p_badge_cls, p_badge_txt = "warn", f"{len(outdated)} obsolète(s)"
-    else:
-        p_badge_cls, p_badge_txt = "ok", "Synchronisé"
-    st_lbl_map = {"synced": ("Synchronisé", "ok"), "outdated": ("Obsolète", "warn"), "missing": ("Absent", "muted")}
-    p_lis: list[str] = []
-    for tkey, tlbl in _PARITY_LABELS:
-        ti = p_targets.get(tkey) if isinstance(p_targets.get(tkey), dict) else {}
-        tst = str(ti.get("status") or "missing")
-        slbl, scls = st_lbl_map.get(tst, (tst, "muted"))
-        tver = f'v{ti["version"]}' if ti.get("version") else "-"
-        tpath = str(ti.get("path") or "-")
-        p_lis.append(
-            f'<li class="parity-row"><div class="parity-meta"><span class="pill {scls}">{esc(slbl)}</span>'
-            f'<strong>{esc(tlbl)}</strong><span class="tag num">{esc(tver)}</span></div><code class="inv-path">{esc(tpath)}</code></li>'
-        )
-    p_btn_html = (
-        f'<button type="button" id="parity-sync-btn" class="m3-btn {"m3-btn-filled" if outdated else "m3-btn-tonal"} m3-btn-sm" data-live-act="parity-sync">Synchroniser Portable &amp; Installé</button>'
-        if live_mode
-        else f'<button type="button" class="m3-btn m3-btn-outlined m3-btn-sm copy-btn" data-copy="bash scripts/linux/install_portable_desktop.sh" data-toast="Commande copiée" data-label="Copier commande sync">{_ICONS["copy"]}<span>Copier commande sync</span></button>'
-    )
-    return (
-        f'<section id="toolchain" class="view" aria-labelledby="tc-h"><div class="sec-head"><h2 id="tc-h">Outils &amp; Agents</h2><div class="sec-actions">{toolchain_actions_html}</div></div>'
-        f'<article class="m3-card" id="agents-eco-card"><div class="card-head"><h3>Écosystème Codeurs IA Détectés</h3><span id="agents-det-cnt" class="pill primary num">{det_cnt} / {tot_cnt} détecté(s)</span></div>{agents_grid_html}</article>'
-        f'<article class="m3-card" id="inv-card"><div class="card-head"><h3>Plugins &amp; Skills Installés</h3><span id="inv-cnt" class="pill primary num">{len(plugins)} plugin(s), {len(skills)} skill(s)</span></div>'
-        f'<div class="toolbar"><label class="sr-only" for="inv-q">Rechercher plugins et skills</label><input type="search" id="inv-q" class="logs-search" placeholder="Filtrer par nom, agent, pack ou chemin" autocomplete="off"><div class="flt-group" role="group" aria-label="Filtrer par agent">{inv_chips}</div></div>'
-        f'<ul id="inv-list" class="inv-list">{"".join(inv_rows)}</ul><p id="inv-empty" class="muted empty-msg"{" hidden" if inv_rows else ""}>Aucun plugin ou skill ne correspond au filtre.</p></article>'
-        f'<div class="two-col"><article class="m3-card" id="parity-card"><div class="card-head"><h3>Parité Portable / Installé / .deb</h3><span id="parity-badge" class="pill {p_badge_cls}">{esc(p_badge_txt)}</span></div>'
-        f'<ul id="parity-list" class="parity-list">{"".join(p_lis)}</ul><div class="card-foot">{p_btn_html}</div></article>'
-        f'<article class="m3-card"><h3>MCP ({esc(mcp_status)})</h3>{mcp_html}</article>'
-        f'<article class="m3-card"><h3>Alertes DLP ({esc(dlp_total)} réelle(s))</h3>{dlp_html}</article></div></section>'
     )
 
 
@@ -782,6 +675,20 @@ def write_html_dashboard(
 
     proj_rows: list[str] = []
     sheet_templates: list[str] = []
+    telemetry = toolchain.get("antigravity_telemetry") if isinstance(toolchain.get("antigravity_telemetry"), dict) else {}
+    tel_by_proj = {str(bp.get("project") or "").lower(): bp for bp in (telemetry.get("by_project") or []) if isinstance(bp, dict) and bp.get("project")}
+    tel_ctx_pct = float((telemetry.get("context_window") or {}).get("pct") or 0.0)
+    tel_cm_saved = int((telemetry.get("context_mode") or {}).get("saved_tokens") or 0)
+    tel_anom_cnt = len(telemetry.get("anomalies") or [])
+    tel_quotas = telemetry.get("quotas") if isinstance(telemetry.get("quotas"), dict) else {}
+    tel_g7 = tel_quotas.get("gemini_7d") if isinstance(tel_quotas.get("gemini_7d"), dict) else {}
+    tel_g7_rem = tel_g7.get("remaining_pct")
+    if isinstance(tel_g7_rem, (int, float)) and not isinstance(tel_g7_rem, bool):
+        tel_q_txt = f"Quota 7j {float(tel_g7_rem):.1f}%"
+    else:
+        tel_q_vals = [float(v["remaining_pct"]) for v in tel_quotas.values() if isinstance(v, dict) and isinstance(v.get("remaining_pct"), (int, float)) and not isinstance(v.get("remaining_pct"), bool)]
+        tel_q_txt = f"Quota 7j {min(tel_q_vals):.1f}%" if tel_q_vals else "Quota 7j N/A"
+    tel_cm_short = f"{tel_cm_saved / 1_000_000:.1f}M" if tel_cm_saved >= 1_000_000 else (f"{tel_cm_saved // 1_000}k" if tel_cm_saved >= 1_000 else str(tel_cm_saved))
     for idx, r in enumerate(results):
         g = r.get("graph") or {}
         sec = r.get("security") or {}
@@ -943,19 +850,34 @@ def write_html_dashboard(
         dlp_sheet_html = f"<ul>{dlp_find_lis}</ul>" if dlp_find_lis else '<p class="ok-txt">0 alerte DLP.</p>'
         deep_btn = (
             f'<button type="button" class="m3-btn m3-btn-tonal" data-sync-project="{esc(name)}">Audit profond (ce projet)</button>'
+            f'<button type="button" class="m3-btn m3-btn-tonal" data-proj-optimize="{esc(name)}">Optimiser pour Codeurs IA</button>'
+            f'<button type="button" class="m3-btn m3-btn-outlined" data-proj-qa="{esc(name)}">Lancer QA (T0)</button>'
             + _remed_btn("fix_sqlite_maintain", {"project_path": path_str}, "Optimiser SQLite", f"SQLite: {name}", "m3-btn m3-btn-outlined")
             if live_mode
             else ""
         )
+        t_row = tel_by_proj.get(name.lower()) or {}
+        hot_limit = int(cfg_snap.get("opt_hot_max_lines") or 190)
+        hot_lines_val = int(t_row.get("hot_lines") or 0)
+        hot_ok = bool(t_row.get("hot_budget_ok", hot_lines_val <= hot_limit))
+        hot_badge_html = f'<span class="pill {"ok" if hot_ok else "warn"} num">HOT {hot_lines_val} / {hot_limit}L</span>'
+        tok_sheet_html = (
+            f'<div class="sheet-sec"><h4>Consommation Tokens &amp; Outils</h4>'
+            f'<div class="chip-row">{hot_badge_html}</div>'
+            f'<p class="muted num">Total : {int(t_row.get("total_tokens") or 0):,} tok | HOT : {hot_lines_val} / {hot_limit}L '
+            f'({"OK" if hot_ok else "Dépassement"}) | Économisés (CM) : {int(t_row.get("saved_tokens_cm") or 0):,} tok | '
+            f'{int(t_row.get("skills_used") or 0)} skill(s) / {int(t_row.get("tools_used") or 0)} outil(s)</p></div>'
+        ).replace(",", "\u202f")
         sheet_templates.append(
             f'<template id="{tpl_id}"><div class="sheet-sec">'
-            f'<p class="muted"><code>{esc(path_str)}</code></p>'
+            f'<div class="chip-row"><p class="muted"><code>{esc(path_str)}</code></p>{hot_badge_html}</div>'
             '<div class="card-foot">'
             f'<button type="button" class="m3-btn m3-btn-filled copy-btn" '
             f'data-copy="{esc(prompt_text.replace(" · ", " | "))}" '
             'data-label="Copy Antigravity Prompt" '
             f'aria-label="Copy Antigravity prompt for {esc(name)}">Copy Antigravity Prompt</button>'
             f"{deep_btn}</div></div>"
+            f"{tok_sheet_html}"
             f'<div class="sheet-sec"><h4>Doc-Drift ({drift_cnt})</h4>{drift_html}</div>'
             f'<div class="sheet-sec"><h4>Cycles d\'import ({cycles_cnt})</h4>{cyc_html}</div>'
             f'<div class="sheet-sec"><h4>Détails DLP ({dlp_cnt} réel / {dlp_fix_cnt} fixture)</h4>{dlp_sheet_html}</div>'
@@ -1298,8 +1220,10 @@ def write_html_dashboard(
         '<nav class="m3-rail" aria-label="Navigation principale">'
         f'<a class="nav-item" href="#overview" data-view="overview" aria-current="page"><span class="nav-ind">{_ICONS["overview"]}</span><span>Aperçu</span></a>'
         f'<a class="nav-item" href="#projects" data-view="projects"><span class="nav-ind">{_ICONS["projects"]}</span><span>Projets</span></a>'
+        f'<a class="nav-item" href="#telemetry" data-view="telemetry"><span class="nav-ind">{_ICONS["telemetry"]}</span><span>Tokens</span></a>'
         f'<a class="nav-item" href="#cleaner" data-view="cleaner"><span class="nav-ind">{_ICONS["cleaner"]}</span><span>Nettoyage</span></a>'
         f'<a class="nav-item" href="#toolchain" data-view="toolchain"><span class="nav-ind">{_ICONS["toolchain"]}</span><span>Outils</span></a>'
+        f'<a class="nav-item" href="#publish" data-view="publish"><span class="nav-ind">{_ICONS["publish"]}</span><span>Release</span></a>'
         f'<a class="nav-item" href="#radar" data-view="radar"><span class="nav-ind">{_ICONS["radar"]}</span><span>Radar</span></a>'
         f'<a class="nav-item" href="#logs" data-view="logs"><span class="nav-ind">{_ICONS["logs"]}</span><span>Logs</span></a>'
         f'<a class="nav-item" href="#settings" data-view="settings"><span class="nav-ind">{_ICONS["settings"]}</span><span>Paramètres</span></a>'
@@ -1310,8 +1234,8 @@ def write_html_dashboard(
         f'<span>Secrets masqués ({esc(redacted_mask)})</span></div></div><div class="top-actions">{top_sync_html}'
         f'<details class="hs-pop" id="hs-pop"><summary class="hs-trigger" aria-label="Score de santé : {esc(hs_display)}">'
         '<svg class="hs-ring" viewBox="0 0 36 36" width="28" height="28" aria-hidden="true"><circle class="ring-bg" cx="18" cy="18" r="15" pathLength="100"/>'
-        f'<circle class="ring-fg {hs_cls}" cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="{hs_pct} 100"/></svg>'
-        f'<span class="num">{esc(hs_display)}</span><span class="pill {hs_cls}">{esc(hs_status)}</span></summary>'
+        f'<circle id="top-hs-ring" class="ring-fg {hs_cls}" cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="{hs_pct} 100"/></svg>'
+        f'<span id="top-hs-val" class="num">{esc(hs_display)}</span><span id="top-hs-tag" class="pill {hs_cls}">{esc(hs_status)}</span></summary>'
         f'<div class="hs-popover"><h4>Détail santé ({hs_bd_count})</h4>{hs_bd_body}</div></details>'
         '<label class="sr-only" for="pal-sel">Palette de couleurs</label>'
         '<select id="pal-sel" class="pal-select" aria-label="Palette de couleurs"><option value="teal">Teal</option><option value="sage">Sage</option><option value="slate">Slate</option><option value="amber">Amber</option></select>'
@@ -1320,16 +1244,19 @@ def write_html_dashboard(
         '<progress id="live-prog" class="m3-prog prog-primary top-prog" value="0" max="100" hidden aria-label="Progression de la tâche"></progress></div></header>'
         '<main id="main-content" class="views-host">'
         f'<section id="overview" class="view is-active" aria-labelledby="ov-h"><div class="sec-head"><h2 id="ov-h">Aperçu</h2><span class="muted num">{len(results)} projet(s) indexé(s)</span></div>'
+        f'{_build_new_proj_banner("new-proj-banner", live_mode)}'
         '<div class="kpi-grid">'
         f'<div class="m3-card"><div class="kpi-label">Score de santé</div><div class="kpi-val {hs_cls}">{esc(hs_display)}</div><div class="kpi-sub"><span>{hs_bd_count} déduction(s)</span>{_delta_pill(hs_delta)}</div></div>'
         f'<div class="m3-card"><div class="kpi-label">Moyenne UI</div><div class="kpi-val">{esc(avg_ui)}</div><div class="kpi-sub"><span>{len(ui_vals)} audité(s)</span>{_delta_pill(ui_delta)}</div></div>'
         f'<div class="m3-card"><div class="kpi-label">DLP (réel / fixtures)</div><div class="kpi-val {"err" if dlp_total else "ok"}">{esc(dlp_total)}</div><div class="kpi-sub"><span>{dlp_fixtures_total} test-fixture</span>{_delta_pill(dlp_delta, invert=True)}</div></div>'
         f'<div class="m3-card"><div class="kpi-label">Doc-drift</div><div class="kpi-val {"warn" if drift_total else "ok"}">{esc(drift_total)}</div><div class="kpi-sub"><span>{drift_proj_cnt} projet(s)</span>{_delta_pill(drift_delta, invert=True)}</div></div>'
         f'<div class="m3-card"><div class="kpi-label">MCP &amp; runtime</div><div class="kpi-val {_badge_cls(mcp_status)}">{esc(mcp_status)}</div><div class="kpi-sub"><span class="tag">stdio {cnt_stdio}</span><span class="tag">remote {cnt_remote}</span><span class="tag">disabled {cnt_disabled}</span><span class="pill {cm_cls}">Context Mode {esc(cm_ver_str)}</span><span class="pill {adb_cls}">ADB {esc(adb_str)}</span></div></div>'
-        f'<div class="m3-card"><div class="kpi-label">Skills / packs</div><div class="kpi-val">{esc(skills_cnt)}</div><div class="kpi-sub"><span>{esc(skills_sub)}</span>{_delta_pill(skills_delta)}</div></div></div>'
-        f'<div class="two-col"><article class="m3-card"><h3>Détail santé ({hs_bd_count})</h3>{hs_bd_body}<div class="card-foot"><a class="m3-btn m3-btn-tonal" href="#projects" data-view-jump="projects">Inspecter les projets</a></div></article>'
+        f'<div class="m3-card"><div class="kpi-label">Skills / packs</div><div class="kpi-val">{esc(skills_cnt)}</div><div class="kpi-sub"><span>{esc(skills_sub)}</span>{_delta_pill(skills_delta)}</div></div>'
+        + f'<a class="m3-card kpi-link" href="#telemetry" data-view-jump="telemetry"><div class="kpi-label">Quotas &amp; Contexte</div><div id="ov-ctx-kpi" class="kpi-val {"warn" if tel_ctx_pct >= 75 else "primary"}">{tel_ctx_pct:.0f}% ctx</div><div class="kpi-sub"><span id="ov-q-kpi" class="tag">{esc(tel_q_txt)}</span><span id="ov-cm-kpi" class="tag">CM {esc(tel_cm_short)} tok</span><span id="ov-anom-kpi" class="pill {"warn" if tel_anom_cnt else "ok"}">{tel_anom_cnt} anom.</span></div></a></div>'
+        + f'<div class="two-col"><article class="m3-card"><h3>Détail santé ({hs_bd_count})</h3>{hs_bd_body}<div class="card-foot"><a class="m3-btn m3-btn-tonal" href="#projects" data-view-jump="projects">Inspecter les projets</a></div></article>'
         f'<article class="m3-card"><h3>Stockage &amp; hygiène</h3><p class="muted num">Mesuré : {total_storage_mb:.1f} MiB, nettoyable : {total_cleanable_mb:.1f} MiB</p><p class="muted num">Alertes DLP : {dlp_total} réelle(s), {dlp_fixtures_total} fixture(s)</p><div class="card-foot"><a class="m3-btn m3-btn-outlined" href="#cleaner" data-view-jump="cleaner">Ouvrir Nettoyage</a><a class="m3-btn m3-btn-outlined" href="#radar" data-view-jump="radar">Ouvrir Radar</a></div></article></div></section>'
-        f'<section id="projects" class="view" aria-labelledby="proj-h"><div class="sec-head"><h2 id="proj-h">Matrice Projets</h2><span id="match-cnt" class="muted num" aria-live="polite">{len(results)} / {len(results)}</span></div>'
+        f'<section id="projects" class="view" aria-labelledby="proj-h"><div class="sec-head"><h2 id="proj-h">Matrice Projets</h2><div class="sec-actions"><span id="match-cnt" class="muted num" aria-live="polite">{len(results)} / {len(results)}</span>{("<button type=\"button\" class=\"m3-btn m3-btn-tonal m3-btn-sm\" data-live-act=\"projects-discover\">Détecter nouveaux projets</button>" if live_mode else "")}</div></div>'
+        f'{_build_new_proj_banner("new-proj-banner-proj", live_mode)}'
         '<div class="toolbar"><label class="sr-only" for="proj-q">Rechercher des projets</label><input type="search" id="proj-q" placeholder="Nom, chemin, skill, routing (/)" autocomplete="off" aria-keyshortcuts="/">'
         '<div class="flt-group" role="group" aria-label="Project filters">'
         '<button type="button" class="m3-chip flt" data-f="all" aria-pressed="true">Tous</button><button type="button" class="m3-chip flt" data-f="warn" aria-pressed="false">Alertes</button>'
@@ -1351,7 +1278,9 @@ def write_html_dashboard(
         f'<section id="cleaner" class="view" aria-labelledby="cln-h"><div class="sec-head"><h2 id="cln-h">Nettoyage &amp; Stockage</h2><div class="sec-actions"><span class="muted">~/.gemini et ~/.cargo</span>{cleaner_actions_html}</div></div>'
         f'<div id="clean-results" class="m3-card" aria-live="polite"><p class="muted">{"Cliquez sur Scanner les caches pour inspecter les cibles SAFE, REVIEW et SYSTEM_RO." if live_mode else "Mode hors ligne : copiez la commande CLI pour analyser et nettoyer localement."}</p></div>'
         f'<div class="two-col">{"".join(storage_blocks) or "<div class=\"m3-card muted\">Stockage non mesuré lors de cette analyse.</div>"}</div>{cleaner_extra_html}</section>'
-        f'{_build_toolchain_section(toolchain, mcp_status, mcp_html, dlp_total, dlp_html, toolchain_actions_html, live_mode)}'
+        f'{_build_telemetry_section(telemetry, live_mode)}'
+        f'{_build_toolchain_section(toolchain, mcp_status, mcp_html, dlp_total, dlp_html, toolchain_actions_html, live_mode, telemetry)}'
+        f'{_build_publish_section(results, cfg_snap, live_mode)}'
         f'{_build_synthesis_section(toolchain, results)}'
         f'<section id="radar" class="view" aria-labelledby="radar-h"><div class="sec-head"><h2 id="radar-h">GitHub Radar</h2><div class="sec-actions"><span id="radar-status" class="muted">Statut: {esc(r_st)}</span>{radar_refresh_html}</div></div>'
         f'{r_notice_html}<div class="toolbar">{r_pills}{r_only_inst_html}{r_only_new_html}<span id="radar-cnt" class="muted num" aria-live="polite">{len(radar_cards)} / {len(radar_cards)}</span></div>{radar_grid_html}</section>'

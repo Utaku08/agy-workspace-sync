@@ -16,7 +16,7 @@ cd "$REPO_ROOT"
 REPO="Utaku08/agy-workspace-sync"; VISIBILITY="public"
 DRY_RUN=0; SKIP_BUILD=0; SKIP_PUSH=0; SKIP_WATCH=0; CLEAN_OLD_DIST=0
 GIT_NAME_ARG=""; GIT_EMAIL_ARG=""
-DEFAULT_GIT_NAME="Johan Crokaert"; DEFAULT_GIT_EMAIL="crokaertjohan@gmail.com"
+DEFAULT_GIT_NAME="Johan Crokaert"; DEFAULT_GIT_EMAIL="agata.sensei@gmail.com"
 
 usage() {
     cat <<'EOF'

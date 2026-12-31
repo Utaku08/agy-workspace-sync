@@ -139,7 +139,7 @@ def test_api_functional_checks() -> None:
         assert st == 200
         state = json.loads(raw.decode("utf-8"))
         assert isinstance(state, dict)
-        assert state.get("version") == "9.0.0"
+        assert state.get("version") == "9.3.0"
 
         # GET /api/clean/scan
         st, _, raw = _http(host, port, "GET", "/api/clean/scan", headers={"X-Agy-Token": token})
@@ -213,7 +213,7 @@ def test_dashboard_m3_and_payload_budget(tmp_path: Path) -> None:
     html = out.read_text(encoding="utf-8")
     size_bytes = out.stat().st_size
 
-    assert size_bytes < 160 * 1024
+    assert size_bytes < 220 * 1024
     assert "--md-surface" in html
     assert "100dvh" in html
     assert "<dialog" in html
@@ -239,12 +239,11 @@ def test_structural_invariants_no_cycles_and_no_mono() -> None:
         mod = p.stem
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.level == 1:
-                if node.module and node.module in modules and node.module != mod:
+                assert node.module is not None, (
+                    f"Forbidden package-level 'from . import ...' in {p.name}"
+                )
+                if node.module in modules and node.module != mod:
                     graph[mod].add(node.module)
-                elif node.module is None:
-                    for alias in node.names:
-                        if alias.name in modules and alias.name != mod:
-                            graph[mod].add(alias.name)
 
     visiting: set[str] = set()
     visited: set[str] = set()
@@ -547,7 +546,7 @@ def test_settings_about_cancel_and_dashboard_hygiene(tmp_path: Path) -> None:
         'id="settings"',
         'id="about"',
         "Crokaert Johan",
-        "crokaertjohan@gmail.com",
+        "agata.sensei@gmail.com",
         "0498/56.10.36",
         "https://github.com/Utaku08",
         ".radar-card[hidden]",

@@ -716,6 +716,30 @@ def _fix_doc_drift_ref(params: dict[str, Any], cfg: dict[str, Any], dry_run: boo
     sug_abs = (proj / suggestion).resolve(strict=False)
     if not sug_abs.is_relative_to(proj) or not sug_abs.exists():
         return _result("fix_doc_drift_ref", "skipped", str(doc_path), f"Suggested target `{suggestion}` not found inside project", ok=False, dry_run=dry_run)
+    miss_parts = [p.lower() for p in Path(missing).parts]
+    sug_parts = [p.lower() for p in Path(suggestion).parts]
+    _test_dirs = {"test", "tests", "spec", "specs", "__tests__"}
+    _src_dirs = {"src", "lib", "app", "pkg", "internal"}
+    miss_in_test = any(p in _test_dirs for p in miss_parts[:-1])
+    sug_in_test = any(p in _test_dirs for p in sug_parts[:-1])
+    miss_in_src = any(p in _src_dirs for p in miss_parts[:-1])
+    sug_in_src = any(p in _src_dirs for p in sug_parts[:-1])
+    if (miss_in_src and sug_in_test) or (miss_in_test and sug_in_src):
+        return _result(
+            "fix_doc_drift_ref", "manual_review", str(doc_path),
+            f"Refusing cross-boundary replacement `{missing}` -> `{suggestion}` (src/ vs test/)",
+            ok=False, dry_run=dry_run,
+        )
+    miss_name = Path(missing).name
+    sug_name = Path(suggestion).name
+    miss_is_test_file = bool(miss_name.startswith(("Test", "test_")) or miss_name.endswith((".test.ts", ".test.js", ".spec.ts", ".spec.js", "Test.java", "Test.kt")))
+    sug_is_test_file = bool(sug_name.startswith(("Test", "test_")) or sug_name.endswith((".test.ts", ".test.js", ".spec.ts", ".spec.js", "Test.java", "Test.kt")))
+    if miss_is_test_file != sug_is_test_file:
+        return _result(
+            "fix_doc_drift_ref", "manual_review", str(doc_path),
+            f"Refusing test/impl basename swap `{missing}` -> `{suggestion}`",
+            ok=False, dry_run=dry_run,
+        )
     old_tok, new_tok = f"`{missing}`", f"`{suggestion}`"
     content = doc_path.read_text(encoding="utf-8", errors="replace")
     if old_tok not in content:
