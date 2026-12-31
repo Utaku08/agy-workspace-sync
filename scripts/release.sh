@@ -68,7 +68,13 @@ scope_checksums() {
 }
 
 clean_old_dist() {
-    python3 -c 'import re,sys;from pathlib import Path;d,v,dry=Path(sys.argv[1]),sys.argv[2],int(sys.argv[3]);pat=re.compile(r"^agy-workspace-sync-v(\d+\.\d+\.\d+)-.*\.zip(\.sha256)?$");rs=[p for p in (sorted(d.iterdir()) if d.is_dir() else []) if p.is_file() and (m:=pat.match(p.name)) and m.group(1)!=v];[print(("[DRY-RUN] " if dry else "")+f"remove old dist: {p.name}") or (dry or p.unlink()) for p in rs];rs or print(f"No older v* zips to remove (keeping v{v}).")' "$DIST_DIR" "$VERSION" "$DRY_RUN"
+    python3 -c 'import re,sys;from pathlib import Path
+d,v,dry=Path(sys.argv[1]),sys.argv[2],int(sys.argv[3])
+pat=re.compile(r"^agy-workspace-sync-v(\d+\.\d+\.\d+)-.*\.zip(\.sha256)?$")
+unver={"Agy-Workspace-Sync.exe","Agy-Workspace-Sync.exe.sha256","agy-workspace-sync-linux-x64","agy-workspace-sync-linux-x64.sha256"}
+rs=[p for p in (sorted(d.iterdir()) if d.is_dir() else []) if p.is_file() and (p.name in unver or ((m:=pat.match(p.name)) and m.group(1)!=v))]
+[print(("[DRY-RUN] " if dry else "")+f"remove old dist: {p.name}") or (dry or p.unlink()) for p in rs]
+rs or print(f"No older v* zips or stale unversioned binaries to remove (keeping v{v}).")' "$DIST_DIR" "$VERSION" "$DRY_RUN"
 }
 
 log "Agy-Workspace-Sync Release Orchestrator — ${TAG} (${REPO}, ${VISIBILITY})"
@@ -104,6 +110,35 @@ for t in (r/x for x in ("agy_workspace_sync.py","agy_sync","scripts","packaging"
    for fn in fns: sc(Path(dp)/fn)
 hits and (print("\n".join(f"[LEAK] {x}" for x in hits),file=sys.stderr),sys.exit(1))
 print("PII/secret pre-flight scan: OK (0 leaks)")' "$REPO_ROOT"
+
+# Pre-Flight Docs Parity Gate (README badge/filenames + non-empty CHANGELOG section)
+python3 -c 'import re,sys;from pathlib import Path
+r,v=Path(sys.argv[1]),sys.argv[2]
+errs=[]
+rm=r/"README.md"
+if not rm.is_file():
+    errs.append("README.md missing")
+else:
+    rt=rm.read_text("utf-8",errors="replace")
+    if not re.search(rf"version-v?{re.escape(v)}(?:-|\b)",rt):
+        errs.append(f"README.md missing version badge for {v}")
+    if not re.search(r"tests-\d+(?:%20|\s|\+)*PASS",rt):
+        errs.append("README.md missing test count badge")
+    for fn in (f"agy-workspace-sync-v{v}-windows-portable.zip",f"agy-workspace-sync-v{v}-windows-standalone.zip",f"agy-workspace-sync_{v}-1_all.deb"):
+        if fn not in rt:
+            errs.append(f"README.md missing release filename: {fn}")
+cl=r/"CHANGELOG.md"
+if not cl.is_file():
+    errs.append("CHANGELOG.md missing")
+else:
+    ct=cl.read_text("utf-8",errors="replace")
+    m=re.search(rf"^##\s*\[v?{re.escape(v)}\][^\n]*\n(.*?)(?=^##\s|\Z)",ct,re.M|re.S)
+    if not m or not m.group(1).strip():
+        errs.append(f"CHANGELOG.md missing non-empty section for [{v}]")
+if errs:
+    print("\n".join(f"[DOCS-PARITY] {e}" for e in errs),file=sys.stderr)
+    sys.exit(1)
+print(f"Docs parity gate: OK (README.md & CHANGELOG.md aligned with v{v})")' "$REPO_ROOT" "$VERSION" || die "Docs parity gate failed; update README.md and CHANGELOG.md before releasing ${TAG}."
 
 # Block A: Local Portable Builds & Scoped SHA256SUMS
 if ((CLEAN_OLD_DIST)); then log "Block A: Cleaning older v* zips from dist/"; clean_old_dist; fi
@@ -178,8 +213,18 @@ if [[ -n "$git_name" && -n "$git_email" ]]; then
 fi
 
 if ((DRY_RUN)); then
-    printf '[DRY-RUN] git add -A (guard dist/.env) && commit && tag %s\n' "$TAG"
+    printf '[DRY-RUN] git fetch origin --tags (merge -X ours if diverged), git add -A (guard dist/.env) && commit && tag %s\n' "$TAG"
 else
+    if git remote get-url origin >/dev/null 2>&1; then
+        git fetch origin --tags || warn "git fetch origin --tags failed (continuing offline)."
+        if git rev-parse -q --verify origin/main >/dev/null 2>&1; then
+            behind_cnt="$(git rev-list --count HEAD..origin/main 2>/dev/null || printf '0')"
+            if [[ "$behind_cnt" =~ ^[0-9]+$ ]] && ((behind_cnt > 0)); then
+                printf 'Reconciling %s commit(s) from origin/main via merge -X ours (no --force)...\n' "$behind_cnt"
+                git merge -X ours --no-edit origin/main || { git merge --abort 2>/dev/null || true; die "Failed to reconcile origin/main cleanly."; }
+            fi
+        fi
+    fi
     git add -A; git status --short
     if git diff --cached --name-only | grep -Eq '^(dist/|\.env($|\.))'; then
         git reset -q; die "Refusing to commit: dist/ or .env artifact was staged!"
@@ -219,20 +264,30 @@ REMOTE_URL="https://github.com/${REPO}.git"
 if ! git remote get-url origin >/dev/null 2>&1; then
     if ((GH_OK)); then
         if ((DRY_RUN)); then
-            printf '[DRY-RUN] Check gh repo view %q; add origin or create --%s; push main %s\n' "$REPO" "$VISIBILITY" "$TAG"
+            printf '[DRY-RUN] Check gh repo view %q; add origin or create --%s; push main FIRST then %s\n' "$REPO" "$VISIBILITY" "$TAG"
         elif gh repo view "$REPO" >/dev/null 2>&1; then
-            git remote add origin "$REMOTE_URL"; git push -u origin main "$TAG"
+            git remote add origin "$REMOTE_URL"
+            git push -u origin main || die "Push of main failed; aborting before pushing tag ${TAG}."
+            git push origin "$TAG" || die "Push of tag ${TAG} failed."
         else
-            gh repo create "$REPO" "--${VISIBILITY}" --source=. --remote=origin --push; git push origin "$TAG"
+            gh repo create "$REPO" "--${VISIBILITY}" --source=. --remote=origin --push || die "gh repo create/push main failed; aborting before pushing tag ${TAG}."
+            git push origin "$TAG" || die "Push of tag ${TAG} failed."
         fi
     elif ((DRY_RUN)); then
-        printf '[DRY-RUN] git remote add origin %q && git push -u origin main %q\n' "$REMOTE_URL" "$TAG"
+        printf '[DRY-RUN] git remote add origin %q && git push -u origin main && git push origin %q\n' "$REMOTE_URL" "$TAG"
     else
         git remote add origin "$REMOTE_URL"
-        git push -u origin main "$TAG" || printf '\n[INFO] Push failed. Run manually:\n  git push -u origin main %s\n' "$TAG"
+        git push -u origin main || die "Push of main failed; aborting before pushing tag ${TAG}."
+        git push origin "$TAG" || die "Push of tag ${TAG} failed."
     fi
+elif ((DRY_RUN)); then
+    printf '[DRY-RUN] git push -u origin main && git push origin %q (verify HEAD == origin/main)\n' "$TAG"
 else
-    run git push -u origin main "$TAG" || { ((DRY_RUN)) || printf '\n[INFO] Push failed. Run manually:\n  git push -u origin main %s\n' "$TAG"; }
+    git push -u origin main || die "Push of main failed; aborting before pushing tag ${TAG}."
+    head_sha="$(git rev-parse HEAD)"
+    origin_sha="$(git rev-parse origin/main 2>/dev/null || true)"
+    [[ -n "$origin_sha" && "$head_sha" == "$origin_sha" ]] || die "Branch desync detected after push: HEAD=${head_sha} != origin/main=${origin_sha}"
+    git push origin "$TAG" || die "Push of tag ${TAG} failed."
 fi
 
 # Block D: Resilient CI Watch, Windows Asset Sync & Integrity Check
@@ -269,4 +324,18 @@ deb_pkg="${DIST_DIR}/agy-workspace-sync_${VERSION}-1_all.deb"
 [[ -f "${deb_pkg}.sha256" ]] && upload_files+=("${deb_pkg}.sha256")
 [[ -f "$SUMS_ASC" ]] && upload_files+=("$SUMS_ASC")
 if ((${#upload_files[@]} > 0)); then gh release upload "$TAG" "${upload_files[@]}" --clobber; fi
+# Ensure GitHub repo description and release notes include the extracted CHANGELOG section
+gh repo edit "$REPO" --description "Cockpit local 0-Token M3 pour Antigravity & 12 codeurs IA (Linux/Windows, stdlib-only Python 3.11-3.14)" >/dev/null 2>&1 || warn "gh repo edit --description skipped (non-fatal)."
+notes_file="${TMP_DIR}/release-notes.md"
+existing_notes="$(gh release view "$TAG" --json body --jq '.body // ""' 2>/dev/null || true)"
+if python3 -c 'import re,sys;from pathlib import Path
+v,tag,existing,out_p=sys.argv[1],sys.argv[2],sys.argv[3],Path(sys.argv[4])
+ct=Path("CHANGELOG.md").read_text("utf-8",errors="replace") if Path("CHANGELOG.md").is_file() else ""
+m=re.search(rf"^##\s*\[v?{re.escape(v)}\][^\n]*\n(.*?)(?=^##\s|\Z)",ct,re.M|re.S)
+sec=m.group(1).strip() if m else ""
+if not sec or f"Changements ({tag})" in existing or sec[:60] in existing:
+    sys.exit(1)
+out_p.write_text(f"### Changements ({tag})\n\n{sec}\n\n{existing.strip()}\n","utf-8")' "$VERSION" "$TAG" "$existing_notes" "$notes_file" 2>/dev/null; then
+    gh release edit "$TAG" --notes-file "$notes_file" || warn "gh release edit --notes-file failed (non-fatal)."
+fi
 log "RELEASE COMPLETE: ${TAG} (${REPO})"

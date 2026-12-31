@@ -1,6 +1,6 @@
-# Architecture — Agy-Workspace-Sync (`v9.3.0`)
+# Architecture — Agy-Workspace-Sync (`v9.3.1`)
 
-Agy-Workspace-Sync repose sur une architecture modulaire **100 % Python stdlib (`3.11–3.14+`)**, **31 modules** (`< 1 500` lignes/module), sans dépendance externe à l'exécution et sans cycle d'import (**DAG strict = `0` cycle**, zéro `from . import`).
+Agy-Workspace-Sync repose sur une architecture modulaire **100 % Python stdlib (`3.11–3.14+`)**, **31 modules** (`< 1 450` lignes/module), sans dépendance externe à l'exécution et sans cycle d'import (**DAG strict = `0` cycle**, zéro `from . import`).
 
 ## Graphe de dépendances strict (DAG)
 
@@ -42,10 +42,12 @@ platform_compat
 | --- | --- |
 | `platform_compat.py` | Abstraction Linux / Windows / macOS (`IS_WINDOWS`, verrous, exécution sans console, mode portable). |
 | `agent_discovery.py` | Découverte dynamique de 12 agents IA, inventaire plugins/skills, racines dynamiques et `audit_install_parity()` (Source/CLI/`.pyz`/`.desktop`/`.deb`). |
-| `config.py` | Constantes (`VERSION = "9.2.0"`, `SCHEMA_VERSION = "9.2"`), chemins XDG/portables, écritures atomiques, validation de config (10 catégories). |
+| `config.py` | Constantes (`VERSION = "9.3.1"`, `SCHEMA_VERSION = "9.3"`), chemins XDG/portables, écritures atomiques, validation de config (10 catégories). |
 | `telemetry_agy.py` | Télémétrie read-only (`?mode=ro`) Antigravity / AGY-Context / Context Mode, quotas, breakdown par projet, anomalies et anonymisation stricte. |
 | `security.py` | Scan DLP/secrets, masquage PII (`redact_secrets`), audits MCP/stockage, sauvegardes atomiques. |
 | `audit_log.py` | Journalisation interne structurée, requêtes `#logs`, exports `.md`/`.json`/`.jsonl`/`.txt`/`llm` anonymisés. |
+| `credentials_bridge.py` | Pont d'identifiants RAM-only strictement masqué (`gh`, `ENV`, `hosts.yml`, `.git-credentials`, `.netrc`, `SSH`, GPG, clés LLM) et `GIT_TERMINAL_PROMPT=0`. |
+| `release_hygiene.py` | Audit pré-publication des sources et artefacts compilés (`.apk`, `.deb`, `.zip`, `.pyz`, `.tar.gz`/`.tgz`) contre secrets, chemins personnels et `privacy_blocked_terms`. |
 | `project_optimizer.py` | Détection multi-stacks (`python`/`rust`/`node`/`kotlin`/`shell`/`web_ui`) et génération idempotente à marqueurs `AGY-AUTO` (`AGENTS.md`, `.agent/*.md`, miroirs, `.git/info/exclude`, budget `HOT`). |
 | `git_publisher.py` | QA T0 isolée, builders allowlistés, preflight strict (`.gitignore`, PII, cycles AST, `gh`/`gpg`), publication Git/GitHub sûre sans `--force` et logs CI anonymisés. |
 | `web_routes_ext.py` | 6 endpoints HTTP/SSE authentifiés pour l'optimiseur IA, le QA T0, le preflight, le build, la publication et les logs CI. |

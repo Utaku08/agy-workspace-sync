@@ -7,9 +7,9 @@
 **Cockpit local 0-Token, Material Design 3 à bord perdu, Forensique multi-projets &amp; Multi-Codeurs IA pour Linux et Windows**
 
 <p>
-  <a href="https://github.com/Utaku08/agy-workspace-sync/releases/tag/v9.3.0"><img src="https://img.shields.io/badge/version-v9.3.0-1f6feb?style=flat-square" alt="Version v9.3.0" /></a>
+  <a href="https://github.com/Utaku08/agy-workspace-sync/releases/tag/v9.3.1"><img src="https://img.shields.io/badge/version-v9.3.1-1f6feb?style=flat-square" alt="Version v9.3.1" /></a>
   <img src="https://img.shields.io/badge/Python-3.11%E2%80%933.14%20%C2%B7%200%20d%C3%A9pendance-3776ab?style=flat-square" alt="Python 3.11-3.14 stdlib-only" />
-  <img src="https://img.shields.io/badge/tests-147%20PASS-2ea043?style=flat-square" alt="147 tests PASS" />
+  <img src="https://img.shields.io/badge/tests-155%20PASS-2ea043?style=flat-square" alt="155 tests PASS" />
   <img src="https://img.shields.io/badge/DAG-0%20cycle-0969da?style=flat-square" alt="DAG 0 cycle" />
   <img src="https://img.shields.io/badge/Linux-.deb%20%2F%20.pyz%20%2F%20x64-f59e0b?style=flat-square" alt="Linux .deb / .pyz / x64" />
   <img src="https://img.shields.io/badge/Windows-.exe%20%2F%20Standalone-0078d4?style=flat-square" alt="Windows .exe / Standalone" />
@@ -31,11 +31,11 @@
 ---
 
 <a id="nouveautes-v90"></a>
-> ### Nouveautés majeures `v9.3.0`
-> 1. **Pont d'identifiants RAM-seule (`agy_sync/credentials_bridge.py`)** : détection masquée de GitHub Auth (`gh`, `ENV`, `hosts.yml`, `.git-credentials`, `.netrc`, `SSH`), GPG et clés LLM ; jetons strictement en mémoire RAM (`GIT_TERMINAL_PROMPT=0`), CLI `--credentials` et `GET /api/credentials?probe=0|1`.
-> 2. **Garde Hygiène Code & Artefacts (`agy_sync/release_hygiene.py`)** : audit pré-publication source et paquets compilés (`.apk`, `.deb`, `.zip`, `.pyz`, `.tar.gz`), blocage secrets / chemins privés / `privacy_blocked_terms` et `POST /api/publish/hygiene`.
-> 3. **UI `Aperçu` / `Tokens` / `Synthèse` / `Release` (`v9.3.0`)** : synchronisation exacte des KPI `Quota 7j` / `CM tok` / `anom.` et de l'anneau santé barre haute, bouton `Actualiser Télémétrie` unique, compteur `#tel-proj-cnt` exact, panneau `Identifiants Détectés` et `Audit Hygiène Code & Artefacts`.
-> 4. **Socle `v9.0–v9.2` conservé** : optimiseur projets IA (`project_optimizer.py`), pipeline Build & Release (`git_publisher.py`), télémétrie `Tokens`, 12 codeurs IA, Radar 1-clic, Synthèse post-scan et `SCHEMA_VERSION = "9.3"`.
+> ### Nouveautés majeures `v9.1`–`v9.3.1`
+> 1. **Télémétrie Antigravity / AGY-Context / Context-Mode (`v9.1`)** : collecte read-only (`?mode=ro`) sur `pricing_ledger_v1.sqlite` et `context.db`, KPI `Quota 7j` / `CM tok` / `anom.`, breakdown par projet et détection instantanée des nouveaux projets (`#new-proj-banner`).
+> 2. **Optimiseur IA multi-plugins & `Build & Release` (`v9.2`)** : génération idempotente `AGY-AUTO` par projet (`project_optimizer.py`), QA T0 isolée, panneau universel **`Build & Release`** (`git_publisher.py`, `dashboard_publish.py`) et **10 catégories Paramètres**.
+> 3. **Pont d'identifiants RAM-only & Audit d'hygiène (`v9.3`)** : détection masquée en mémoire (`credentials_bridge.py`, `GIT_TERMINAL_PROMPT=0`), garde pré-publication Source / APK / `.deb` / `.zip` / `.pyz` (`release_hygiene.py`, `privacy_blocked_terms`).
+> 4. **Pipeline Release durci & Changelog auto (`v9.3.1`)** : parité `README.md`/`CHANGELOG.md` obligatoire avant commit/tag, réconciliation `origin/main`, push **`main` avant `$TAG`** (zéro `--force`) et injection automatique du Changelog dans GitHub Releases.
 
 ---
 
@@ -44,7 +44,7 @@
 - **Économie massive de tokens IA avant chaque session** : cartographie locale, détection des changements et `Doc-Drift` sans appeler aucun LLM. Vos prompts démarrent avec un contexte exact au lieu de relire tout le dépôt.
 - **Détection forensique 0-LLM** : empreinte `SHA-256` profonde (`--forensic` / `--deep-hash`) pour repérer les mutations furtives à `mtime`/taille identiques, AST multi-langages, cycles d'import, God Nodes et vérification UI `unslop-anything` (`detect.js` `0/0/0`).
 - **Hygiène PC/Dev sans `sudo` ni risque** : nettoyage classé en 3 tiers (`SAFE` / `REVIEW` / `SYSTEM_RO`) protégé par **Hard Sanctuary** Linux Mint & Windows, plus maintenance SQLite non destructive (`wal_checkpoint(PASSIVE)` + `optimize`).
-- **Autonomie totale, sans Electron ni cloud** : `100 %` Python stdlib (`3.11–3.14`), **0 dépendance externe** à l'exécution, serveur HTTP/SSE éphémère lié à `127.0.0.1`, interface Material Design 3 hors-ligne, **25 modules** (`< 1 500` lignes/module) et **0 cycle** dans le DAG.
+- **Autonomie totale, sans Electron ni cloud** : `100 %` Python stdlib (`3.11–3.14`), **0 dépendance externe** à l'exécution, serveur HTTP/SSE éphémère lié à `127.0.0.1`, interface Material Design 3 hors-ligne, **31 modules** (`< 1 450` lignes/module) et **0 cycle** dans le DAG.
 
 ---
 
@@ -62,7 +62,7 @@
 | **7. `Logs & Audit`** (`#logs`) | Observabilité interne structurée et partageable. | Journal JSONL `0o600`, filtres par sévérité/module, mode `Verbose`, **anonymisation PII** pour partage LLM, exports `.md`, `.json`, `.jsonl`, `.txt` et `llm`. |
 | **8. `Auto-Remediator`** | Corrections internes réversibles et atomiques. | Sauvegarde `.bak.<ts>` préalable : `chmod 0600` sur `.env` / `mcp_config.json`, désactivation MCP optionnel (`disabled: true`), symlinks morts, `Doc-Drift`, SQLite WAL. |
 | **9. `Build & Release`** (`#publish`) | QA T0, preflight & publication GitHub sans `--force`. | 7 pilules preflight (`.gitignore`, PII, cycles, `gh`/`gpg`), builders allowlistés, dry-run, suivi CI et logs échoués anonymisés. |
-| **10. `Paramètres` & `À propos`** | Configuration complète et diagnostic du cockpit. | **10 catégories** validées côté serveur (`SCHEMA_VERSION = "9.2"`), migration auto depuis `"9.1"`, Reset, Export JSON, version et contrôle des mises à jour. |
+| **10. `Paramètres` & `À propos`** | Configuration complète et diagnostic du cockpit. | **10 catégories** validées côté serveur (`SCHEMA_VERSION = "9.3"`), migration auto depuis `"9.2"`, Reset, Export JSON, version et contrôle des mises à jour. |
 | **Terminal TUI (`--menu`)** | Interface plein écran sans navigateur. | Auto-responsive (`Alt-Screen`, `SIGWINCH` sous Linux / `msvcrt` sous Windows), raccourcis directs vers scans, nettoyage, outils, logs et réparations. |
 
 ---
@@ -96,9 +96,9 @@ Détection **100 % en lecture seule** par `agy_sync/agent_discovery.py`, sur Lin
 
 | Plateforme | Fichier | Détails |
 | :--- | :--- | :--- |
-| **Debian / Ubuntu / Linux Mint** | `agy-workspace-sync_9.0.0-1_all.deb` | Paquet natif `.deb` (commandes `agy-sync`, `agy-sync-desktop`, entrée menu & icône SVG). |
-| **Windows (portable `.exe`)** | `agy-workspace-sync-v9.0.0-windows-portable.zip` | Inclut `Agy-Workspace-Sync.exe`, le marqueur `.portable` et la documentation. |
-| **Windows (zéro installation / AV-friendly)** | `agy-workspace-sync-v9.0.0-windows-standalone.zip` | Embarque Python `3.12.9` officiel (téléchargé depuis `www.python.org` + SHA-256), **0 faux positif antivirus**, lanceurs `.vbs` / `.bat`. |
+| **Debian / Ubuntu / Linux Mint** | `agy-workspace-sync_9.3.1-1_all.deb` | Paquet natif `.deb` (commandes `agy-sync`, `agy-sync-desktop`, entrée menu & icône SVG). |
+| **Windows (portable `.exe`)** | `agy-workspace-sync-v9.3.1-windows-portable.zip` | Inclut `Agy-Workspace-Sync.exe`, le marqueur `.portable` et la documentation. |
+| **Windows (zéro installation / AV-friendly)** | `agy-workspace-sync-v9.3.1-windows-standalone.zip` | Embarque Python `3.12.9` officiel (téléchargé depuis `www.python.org` + SHA-256), **0 faux positif antivirus**, lanceurs `.vbs` / `.bat`. |
 | **Linux (portable `.pyz`)** | `agy-workspace-sync-linux-portable.pyz` | Zipapp stdlib-only exécutable sur Python `3.11–3.14+`. |
 | **Linux (binaire x86_64)** | `agy-workspace-sync-linux-x64` | Binaire autonome compilé via PyInstaller. |
 | **Vérification d'intégrité** | `SHA256SUMS` | Empreintes SHA-256 unifiées de tous les livrables de la release. |
@@ -107,7 +107,7 @@ Détection **100 % en lecture seule** par `agy_sync/agent_discovery.py`, sur Lin
 
 ```bash
 # 1. Installer le paquet natif .deb
-sudo apt install ./agy-workspace-sync_9.0.0-1_all.deb
+sudo apt install ./agy-workspace-sync_9.3.1-1_all.deb
 agy-sync-desktop
 
 # 2. Ou synchroniser Source / CLI / .pyz / icône bureau portable sans sudo
@@ -166,7 +166,7 @@ python3 agy_workspace_sync.py --portable --web --app-window
 ## Compilation, Tests & Développement
 
 ```bash
-# Tests unitaires & intégration (147 tests PASS)
+# Tests unitaires & intégration (155 tests PASS)
 PYTHONDONTWRITEBYTECODE=1 pytest -o cache_dir=/tmp/agy_sync_pytest_cache -q
 
 # Auto-test autonome

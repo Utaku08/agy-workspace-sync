@@ -139,7 +139,7 @@ def test_api_functional_checks() -> None:
         assert st == 200
         state = json.loads(raw.decode("utf-8"))
         assert isinstance(state, dict)
-        assert state.get("version") == "9.3.0"
+        assert state.get("version") == "9.3.1"
 
         # GET /api/clean/scan
         st, _, raw = _http(host, port, "GET", "/api/clean/scan", headers={"X-Agy-Token": token})

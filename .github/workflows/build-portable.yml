@@ -172,6 +172,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout repository for CHANGELOG.md
+        uses: actions/checkout@v4
+
       - name: Download release artifacts
         uses: actions/download-artifact@v4
         with:
@@ -211,24 +214,36 @@ jobs:
             exit 1
           fi
           sha256sum "${binaries[@]}" > SHA256SUMS
-          cat > ../release-notes.md <<EOF
-          ## Agy-Workspace-Sync ${TAG}
-
+          CHANGELOG_SECTION="$(python3 -c 'import re,sys;from pathlib import Path
+          v=sys.argv[1]
+          p=Path("../CHANGELOG.md")
+          if not p.is_file(): sys.exit(0)
+          t=p.read_text("utf-8",errors="replace")
+          m=re.search(rf"^##\s*\[v?{re.escape(v)}\][^\n]*\n(.*?)(?=^##\s|\Z)",t,re.M|re.S)
+          if m and m.group(1).strip(): print(m.group(1).strip())' "${TAG#v}")"
+          {
+            printf '## Agy-Workspace-Sync %s\n\n' "$TAG"
+            if [[ -n "$CHANGELOG_SECTION" ]]; then
+              printf '### Changements (%s)\n\n%s\n\n' "$TAG" "$CHANGELOG_SECTION"
+            fi
+            cat <<EOF
           ### Quel fichier télécharger ? / Which file to download?
 
           | Système / OS | Fichier recommandé | Description |
           | --- | --- | --- |
           | **Windows (recommandé)** | \`agy-workspace-sync-${TAG}-windows-portable.zip\` | Archive portable contenant \`Agy-Workspace-Sync.exe\`, le marqueur \`.portable\` et la documentation. |
+          | **Windows (standalone)** | \`agy-workspace-sync-${TAG}-windows-standalone.zip\` | Python 3.12 officiel embarqué (0 faux positif antivirus, lanceurs \`.vbs\` / \`.bat\`). |
           | **Windows (direct)** | \`Agy-Workspace-Sync.exe\` | Exécutable autonome PyInstaller (sans Python requis, zéro UAC). |
           | **Linux (recommandé)** | \`agy-workspace-sync-linux-portable.pyz\` | Zipapp portable Python 3.11–3.14+ stdlib-only. |
           | **Linux (binaire)** | \`agy-workspace-sync-linux-x64\` | Binaire autonome x86_64 PyInstaller. |
-          | **Linux (.deb)** | \`agy-workspace-sync_${TAG#v}-1_all.deb\` | Paquet natif Debian/Ubuntu/Linux Mint (\`sudo dpkg -i ...\`). |
+          | **Linux (.deb)** | \`agy-workspace-sync_${TAG#v}-1_all.deb\` | Paquet natif Debian/Ubuntu/Linux Mint (\`sudo apt install ./agy-workspace-sync_${TAG#v}-1_all.deb\`). |
           | **Intégrité** | \`SHA256SUMS\` | Empreintes SHA-256 unifiées pour tous les artefacts ci-dessus. |
 
           ### Vérification SHA-256
           - **Linux :** \`sha256sum -c SHA256SUMS --ignore-missing\`
           - **Windows (PowerShell) :** \`Get-FileHash -Algorithm SHA256 .\Agy-Workspace-Sync.exe\`
           EOF
+          } > ../release-notes.md
           assets=("${binaries[@]}")
           for sha in *.sha256; do
             if [[ -f "$sha" ]]; then

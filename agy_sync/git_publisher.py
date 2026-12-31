@@ -70,6 +70,21 @@ def _short_summary(stdout: str, stderr: str, limit: int = 240) -> str:
     return redact_secrets(first_lines[:limit])
 
 
+def extract_changelog_section(project_path: Path, version: str) -> str:
+    """Extract the body of ## [X.Y.Z] or ## [vX.Y.Z] from project_path/CHANGELOG.md."""
+    cl = Path(project_path) / "CHANGELOG.md"
+    ver = str(version or "").strip().lstrip("v")
+    if not ver or not cl.is_file():
+        return ""
+    try:
+        text = cl.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    pat = re.compile(rf"^##\s*\[v?{re.escape(ver)}\][^\n]*\n(.*?)(?=^##\s|\Z)", re.M | re.S)
+    m = pat.search(text)
+    return m.group(1).strip() if m else ""
+
+
 def _detect_version(proj: Path) -> str:
     for rel in ("agy_sync/config.py", "pyproject.toml", "package.json", "Cargo.toml"):
         p = proj / rel
@@ -494,6 +509,17 @@ def preflight_publish(project_path: Path, cfg: dict[str, Any]) -> dict[str, Any]
                 (blockers if cfg.get("release_block_on_pii", True) else warnings).append(msg)
 
     builders = detect_project_builders(proj)
+    cl_path = proj / "CHANGELOG.md"
+    if cl_path.is_file():
+        if not extract_changelog_section(proj, version):
+            warnings.append(f"CHANGELOG.md missing non-empty section for [{version}]")
+        rm_path = proj / "README.md"
+        if rm_path.is_file():
+            try:
+                if version not in rm_path.read_text(encoding="utf-8", errors="replace"):
+                    warnings.append(f"README.md does not reference version {version}")
+            except OSError:
+                pass
     out_pre: dict[str, Any] = {"ready": len(blockers) == 0, "blockers": blockers, "warnings": warnings, "git_state": git_state, "gh_ready": gh_ready, "gpg_ready": gpg_ready, "builders": builders, "suggested_tag": suggested_tag}
     if creds_summary is not None:
         out_pre["credentials"] = creds_summary
@@ -581,9 +607,9 @@ def execute_publish(
 
     if dry_run:
         _rec("preflight", True, f"ready for {repo_slug} ({visibility}) tag={tag} branch={branch}")
-        _rec("git_sync", True, f"would fetch --tags and merge --autostash origin/{branch} (no --force)")
+        _rec("git_sync", True, f"would fetch origin --tags and merge -X ours --no-edit origin/{branch} if diverged (no --force)")
         _rec("git_commit_tag", True, f"would stage safely (guard dist/.env), commit '{commit_msg}' & tag {tag}")
-        _rec("git_push", True, f"would push {branch} and {tag} to origin")
+        _rec("git_push", True, f"would push {branch} FIRST (verify HEAD == origin/{branch}), then {tag}")
         if cfg.get("release_watch_ci", True):
             _rec("ci_watch", True, f"would watch CI for {tag} via gh run watch")
         if cfg.get("release_download_assets", True):
@@ -616,13 +642,16 @@ def execute_publish(
 
         rc_org, _, _ = _cfg.run_cmd(["git", "remote", "get-url", "origin"], cwd=proj, timeout_s=10.0)
         if rc_org == 0:
-            _cfg.run_cmd(["git", "fetch", "--tags", "origin"], cwd=proj, timeout_s=45.0)
-            rc_mg, out_mg, err_mg = _cfg.run_cmd(["git", "merge", "--autostash", "--no-edit", f"origin/{branch}"], cwd=proj, timeout_s=45.0)
-            if rc_mg != 0 and "not something we can merge" not in (out_mg + err_mg):
-                _cfg.run_cmd(["git", "merge", "--abort"], cwd=proj, timeout_s=15.0)
-                _rec("git_merge", False, _short_summary(out_mg, err_mg))
-                return {"ok": False, "dry_run": False, "error": "origin divergence conflict — aborted cleanly", "steps": steps}
-            _rec("git_sync", True, f"synced with origin/{branch}")
+            _cfg.run_cmd(["git", "fetch", "origin", "--tags"], cwd=proj, timeout_s=45.0)
+            rc_cnt, out_cnt, _ = _cfg.run_cmd(["git", "rev-list", "--count", f"HEAD..origin/{branch}"], cwd=proj, timeout_s=10.0)
+            behind_cnt = int(out_cnt.strip()) if rc_cnt == 0 and out_cnt.strip().isdigit() else 0
+            if behind_cnt > 0:
+                rc_mg, out_mg, err_mg = _cfg.run_cmd(["git", "merge", "-X", "ours", "--no-edit", f"origin/{branch}"], cwd=proj, timeout_s=45.0)
+                if rc_mg != 0 and "not something we can merge" not in (out_mg + err_mg):
+                    _cfg.run_cmd(["git", "merge", "--abort"], cwd=proj, timeout_s=15.0)
+                    _rec("git_merge", False, _short_summary(out_mg, err_mg))
+                    return {"ok": False, "dry_run": False, "error": "origin divergence conflict — aborted cleanly", "steps": steps}
+            _rec("git_sync", True, f"synced with origin/{branch}" + (f" (merged {behind_cnt} commit(s) -X ours)" if behind_cnt > 0 else ""))
 
         _cfg.run_cmd(["git", "add", "-A"], cwd=proj, timeout_s=30.0)
         _, staged, _ = _cfg.run_cmd(["git", "diff", "--cached", "--name-only"], cwd=proj, timeout_s=15.0)
@@ -689,10 +718,19 @@ def execute_publish(
                 ok_m, code_m, _, err_m = _gh_api_request("PATCH", f"/repos/{repo_slug}", gh_token, meta_payload)
                 _rec("gh_api_repo_meta", ok_m, f"http {code_m}" if ok_m else err_m)
 
-        rc_p, out_p, err_p = _run_cmd_env(["git", "push", "-u", "origin", branch, tag], cwd=proj, timeout_s=120.0, env=gh_env)
-        _rec("git_push", rc_p == 0, _short_summary(out_p, err_p))
-        if rc_p != 0:
-            return {"ok": False, "dry_run": False, "error": "git push failed", "steps": steps}
+        rc_pb, out_pb, err_pb = _run_cmd_env(["git", "push", "-u", "origin", branch], cwd=proj, timeout_s=120.0, env=gh_env)
+        _rec("git_push_branch", rc_pb == 0, _short_summary(out_pb, err_pb))
+        if rc_pb != 0:
+            return {"ok": False, "dry_run": False, "error": f"git push {branch} failed; aborted before pushing tag {tag}", "steps": steps}
+        rc_h, out_h, _ = _cfg.run_cmd(["git", "rev-parse", "HEAD"], cwd=proj, timeout_s=10.0)
+        rc_o, out_o, _ = _cfg.run_cmd(["git", "rev-parse", f"origin/{branch}"], cwd=proj, timeout_s=10.0)
+        if rc_h == 0 and rc_o == 0 and out_h.strip() and out_o.strip() and out_h.strip() != out_o.strip():
+            _rec("git_verify_sync", False, f"HEAD={out_h.strip()[:12]} != origin/{branch}={out_o.strip()[:12]}")
+            return {"ok": False, "dry_run": False, "error": f"branch desync after push: HEAD != origin/{branch}", "steps": steps}
+        rc_pt, out_pt, err_pt = _run_cmd_env(["git", "push", "origin", tag], cwd=proj, timeout_s=120.0, env=gh_env)
+        _rec("git_push_tag", rc_pt == 0, _short_summary(out_pt, err_pt))
+        if rc_pt != 0:
+            return {"ok": False, "dry_run": False, "error": f"git push {tag} failed", "steps": steps}
 
     if gh_ready:
         err_res = _watch_ci_and_sync_assets(
@@ -715,9 +753,14 @@ def _watch_ci_and_sync_assets(
     use_gpg: bool, gpg_key: str, cfg: dict[str, Any], rec: Callable[[str, bool, str], None],
     gh_env: dict[str, str] | None = None, gh_token: str = "", gh_cli_avail: bool = True,
 ) -> dict[str, Any] | None:
+    cl_sec = extract_changelog_section(proj, version)
+    cl_body = f"### Changements ({tag})\n\n{cl_sec}" if cl_sec else ""
     if not gh_cli_avail:
         if gh_token:
-            ok_r, code_r, _, err_r = _gh_api_request("POST", f"/repos/{repo_slug}/releases", gh_token, {"tag_name": tag, "name": tag, "draft": False, "prerelease": False})
+            payload: dict[str, Any] = {"tag_name": tag, "name": tag, "draft": False, "prerelease": False}
+            if cl_body:
+                payload["body"] = cl_body
+            ok_r, code_r, _, err_r = _gh_api_request("POST", f"/repos/{repo_slug}/releases", gh_token, payload)
             rec("gh_api_release", ok_r or code_r == 422, f"http {code_r}" if (ok_r or code_r == 422) else err_r)
         return None
     if cfg.get("release_watch_ci", True):
@@ -764,4 +807,13 @@ def _watch_ci_and_sync_assets(
             if uploads:
                 rc_up, out_up, err_up = _run_cmd_env(["gh", "release", "upload", tag, *uploads, "--clobber"], cwd=proj, timeout_s=180.0, env=gh_env)
                 rec("release_upload", rc_up == 0, _short_summary(out_up, err_up))
+            if cl_body:
+                rc_rv, out_rv, _ = _run_cmd_env(["gh", "release", "view", tag, "--json", "body", "--jq", ".body // \"\""], cwd=proj, timeout_s=20.0, env=gh_env)
+                existing = out_rv.strip() if rc_rv == 0 else ""
+                if f"Changements ({tag})" not in existing and cl_sec[:60] not in existing:
+                    notes_p = dist_dir / f".release-notes-{tag}.md"
+                    notes_p.write_text(f"{cl_body}\n\n{existing}\n".strip() + "\n", encoding="utf-8")
+                    rc_ed, out_ed, err_ed = _run_cmd_env(["gh", "release", "edit", tag, "--notes-file", str(notes_p)], cwd=proj, timeout_s=30.0, env=gh_env)
+                    notes_p.unlink(missing_ok=True)
+                    rec("release_notes", rc_ed == 0, _short_summary(out_ed, err_ed))
     return None

@@ -2,6 +2,15 @@
 
 Toutes les évolutions notables d'**Agy-Workspace-Sync** sont documentées ici (format SemVer).
 
+## [9.3.1] - 2026-12-31
+### Ajouté
+- **Garde de parité docs (`scripts/release.sh` & `agy_sync/git_publisher.py`)** : vérification pré-publication que `README.md` (badge `VERSION`, badge tests, noms de fichiers release) et `CHANGELOG.md` (section `[X.Y.Z]` non vide) sont alignés avant tout commit/tag.
+- **Extraction automatique du Changelog dans GitHub Releases** : `extract_changelog_section()` injectée automatiquement dans les notes de release (`scripts/release.sh`, `.github/workflows/build-portable.yml` et `git_publisher.py` via `gh` et API REST `urllib`).
+
+### Corrigé
+- **Anti-désync branche/tag (`scripts/release.sh` & `git_publisher.py`)** : `git fetch origin --tags` + réconciliation `git merge -X ours --no-edit` avant commit/tag, push de `main` **en premier** avec abandon immédiat en cas d'échec (jamais de push du tag si la branche échoue), vérification `HEAD == origin/main` et zéro `--force`.
+- **Nettoyage `dist/` `--clean-old-dist` & table CI** : suppression des binaires non versionnés obsolètes avant build, ajout de `windows-standalone.zip` dans `.github/workflows/build-portable.yml` et commande `sudo apt install ./agy-workspace-sync_<ver>-1_all.deb`.
+
 ## [9.3.0] - 2026-12-31
 ### Ajouté
 - **Pont d'identifiants RAM-seule (`agy_sync/credentials_bridge.py`)** : inventaire strictement masqué (`gh auth`, `ENV`, `hosts.yml`, `.git-credentials`, `.netrc`, `SSH`, GPG, clés LLM), résolution en RAM (`resolve_github_token_in_memory`), environnement sous-processus nettoyé (`GIT_TERMINAL_PROMPT=0`), CLI `--credentials` et route `GET /api/credentials?probe=0|1`.

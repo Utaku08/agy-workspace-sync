@@ -182,7 +182,7 @@ def test_synthesis_and_dashboard_v9_html(tmp_path: Path) -> None:
             "in_sync": False,
             "outdated_targets": ["portable_pyz"],
             "targets": {
-                "source": {"status": "synced", "version": "9.3.0", "path": str(REPO_ROOT)},
+                "source": {"status": "synced", "version": "9.3.1", "path": str(REPO_ROOT)},
                 "portable_pyz": {"status": "outdated", "version": "8.2.2", "path": "/tmp/app.pyz"},
             },
         },

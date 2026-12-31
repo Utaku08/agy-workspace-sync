@@ -211,4 +211,122 @@ def test_dashboard_html_v93_sync_and_controls(tmp_path: Path) -> None:
     assert 'data-live-act="pub-hygiene"' in html_txt
     assert 'id="pub-creds-list"' in html_txt
     assert 'id="pub-hygiene-out"' in html_txt
-    assert config.VERSION == "9.3.0"
+    assert config.VERSION == "9.3.1"
+
+
+def test_extract_changelog_section_exact(tmp_path: Path) -> None:
+    from agy_sync.git_publisher import extract_changelog_section
+
+    repo_root = Path(__file__).resolve().parent.parent
+    sec = extract_changelog_section(repo_root, "9.3.1")
+    assert sec
+    assert "Garde de parité docs" in sec
+    assert "[9.3.0]" not in sec
+    assert extract_changelog_section(repo_root, "9.9.9") == ""
+    assert extract_changelog_section(tmp_path, "9.3.1") == ""
+
+
+def test_execute_publish_pushes_branch_before_tag_and_aborts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agy_sync import git_publisher
+
+    proj = tmp_path / "demo-proj"
+    (proj / ".git").mkdir(parents=True)
+    (proj / ".gitignore").write_text("dist/\n.env\n", encoding="utf-8")
+    (proj / "README.md").write_text("# demo 1.2.3\n", encoding="utf-8")
+    (proj / "CHANGELOG.md").write_text("## [1.2.3] - 2026-12-31\n- Fix push order\n", encoding="utf-8")
+    (proj / "pyproject.toml").write_text('version = "1.2.3"\n', encoding="utf-8")
+
+    push_calls: list[list[str]] = []
+
+    def _fake_run_cmd(cmd: list[str], cwd: Path | None = None, timeout_s: float = 30.0) -> tuple[int, str, str]:
+        if cmd[:3] == ["git", "config", "--get"]:
+            return (0, "Test User\n", "")
+        if cmd[:4] == ["git", "remote", "get-url", "origin"]:
+            return (0, "https://github.com/Utaku08/demo-proj.git\n", "")
+        if cmd[:3] == ["git", "rev-list", "--count"]:
+            return (0, "0\n", "")
+        if cmd[:3] == ["git", "diff", "--cached"] and "--quiet" in cmd:
+            return (0, "", "")
+        if cmd[:3] == ["git", "rev-parse", "-q"]:
+            return (0, "abc123\n", "")
+        if cmd[:2] == ["git", "rev-parse"]:
+            return (0, "deadbeef\n", "")
+        return (0, "", "")
+
+    def _fake_run_cmd_env(
+        cmd: list[str], cwd: Path | None = None, timeout_s: float = 30.0, env: dict[str, str] | None = None
+    ) -> tuple[int, str, str]:
+        if cmd[:2] == ["git", "push"]:
+            push_calls.append(list(cmd))
+            if "main" in cmd:
+                return (1, "", "remote rejected main")
+        return (0, "", "")
+
+    class _DummyLock:
+        acquired = True
+
+        def __init__(self, *_a: Any, **_kw: Any) -> None:
+            pass
+
+        def __enter__(self) -> _DummyLock:
+            return self
+
+        def __exit__(self, *_a: Any) -> None:
+            pass
+
+    monkeypatch.setattr(git_publisher._cfg, "run_cmd", _fake_run_cmd)
+    monkeypatch.setattr(git_publisher._cfg, "WorkspaceLock", _DummyLock)
+    monkeypatch.setattr(git_publisher, "_run_cmd_env", _fake_run_cmd_env)
+    monkeypatch.setattr(git_publisher, "_check_gh_auth", lambda _p: (True, False, "no auth"))
+    monkeypatch.setattr(git_publisher, "_check_gpg_ready", lambda _p, _k: (False, "no gpg"))
+    monkeypatch.setattr(git_publisher, "_check_cycles", lambda _p: (True, "ok"))
+    monkeypatch.setattr(git_publisher, "_scan_pii_quick", lambda _p, _c: (True, []))
+
+    cfg: dict[str, Any] = {
+        "auto_detect_credentials": False,
+        "release_update_repo_meta": False,
+        "release_watch_ci": False,
+        "release_download_assets": False,
+        "release_scan_artifacts": False,
+        "gpg_sign_tags": False,
+        "release_block_on_cycles": True,
+        "release_block_on_pii": True,
+        "github_default_branch": "main",
+        "github_default_visibility": "public",
+    }
+    res = git_publisher.execute_publish(proj, {"owner": "Utaku08", "repo_name": "demo-proj", "tag": "v1.2.3"}, cfg, dry_run=False)
+    assert res["ok"] is False
+    assert "aborted before pushing tag" in res["error"]
+    assert push_calls == [["git", "push", "-u", "origin", "main"]]
+
+
+def test_release_sh_hardening_guards() -> None:
+    repo_root = Path(__file__).resolve().parent.parent
+    txt = (repo_root / "scripts" / "release.sh").read_text(encoding="utf-8")
+    assert "Docs parity gate" in txt
+    assert "CHANGELOG.md" in txt
+    assert "README.md" in txt
+    assert "git fetch origin --tags" in txt
+    assert "git merge -X ours --no-edit origin/main" in txt
+    assert 'git push -u origin main || die "Push of main failed' in txt
+    assert 'git push origin "$TAG"' in txt
+    assert "git rev-parse origin/main" in txt
+    assert "Agy-Workspace-Sync.exe" in txt
+    assert "agy-workspace-sync-linux-x64" in txt
+    assert "git push --force" not in txt
+    assert "git push -f " not in txt
+
+
+def test_workflow_build_portable_changelog_and_apt() -> None:
+    repo_root = Path(__file__).resolve().parent.parent
+    wf = (repo_root / ".github" / "workflows" / "build-portable.yml").read_text(encoding="utf-8")
+    assert "actions/checkout@v4" in wf
+    assert "CHANGELOG.md" in wf
+    assert "Changements (" in wf
+    assert "windows-standalone.zip" in wf
+    assert "sudo apt install ./agy-workspace-sync_" in wf
+    assert "sudo dpkg -i" not in wf
+    assert "workflow_dispatch" in wf
+    assert "publish-release:" in wf
