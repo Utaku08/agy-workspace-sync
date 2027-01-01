@@ -4,9 +4,7 @@
 
 <br />
 
-<img src="assets/agy-workspace-sync.svg" alt="Agy-Workspace-Sync Logo" width="84" height="84" />
-
-# Agy-Workspace-Sync
+# Agy-Workspace-Sync <img src="assets/agy-workspace-sync.svg" alt="Agy-Workspace-Sync Logo" width="84" height="84" />
 
 **0-Token Local Cockpit, Edge-to-Edge Material Design 3 UI, Multi-Project Forensics & Multi-Agent AI Inventory for Linux and Windows**
 
