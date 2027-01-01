@@ -24,6 +24,7 @@
   <img src="https://img.shields.io/badge/Linux-.deb%20%7C%20.pyz%20%7C%20x64-f59e0b?style=flat-square" alt="Linux .deb / .pyz / x64" />
   <img src="https://img.shields.io/badge/Windows-.exe%20%7C%20Standalone-0078d4?style=flat-square" alt="Windows .exe / Standalone" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/Licence-MIT-6e7781?style=flat-square" alt="Licence MIT" /></a>
+<a href="https://utaku08.github.io/agy-workspace-sync/"><img src="https://img.shields.io/badge/d%C3%A9mo-Cockpit%20Interactif-14b8a6?style=flat-square&logo=githubpages&logoColor=white" alt="Démo interactive en ligne" /></a>
 </p>
 
 <p>
