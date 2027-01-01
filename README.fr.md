@@ -54,7 +54,27 @@ Les workflows de développement assistés par IA gaspillent des milliers de toke
 | **Zéro Electron, Zéro Cloud** | `100 %` Python stdlib (`3.11–3.14`), **0 dépendance externe** à l'exécution, serveur HTTP/SSE éphémère lié à `127.0.0.1`, UI Material Design 3 hors-ligne, **31 modules** (`< 1 450` lignes/module) et **0 cycle** dans le DAG. |
 
 ---
+<a id="demo-interactive"></a>
+## Démo interactive (sans installation)
 
+Testez le cockpit Material Design 3 directement dans votre navigateur avec des données synthétiques 100 % anonymisées : aucun serveur, aucun compte et aucune installation requis.
+
+<div align="center">
+  <a href="https://utaku08.github.io/agy-workspace-sync/" target="_blank">
+    <img src="assets/demo-preview.png" alt="Lancer la démo interactive Agy-Workspace-Sync" width="92%" />
+  </a>
+  <p>
+    <a href="https://utaku08.github.io/agy-workspace-sync/">
+      <img src="https://img.shields.io/badge/%E2%96%B6%20Ouvrir%20le%20Cockpit%20Interactif-0f766e?style=for-the-badge" alt="Ouvrir le Cockpit Interactif" />
+    </a>
+  </p>
+</div>
+
+**Ce que vous pouvez tester en direct :**
+- **Les 10 vues Material Design 3** : Aperçu, Projets (avec Side Sheet forensique), Tokens & Quotas, Nettoyage, Outils & Agents, Radar GitHub, Build & Release, Logs, Paramètres et À propos.
+- **Personnalisation temps réel** : bascule entre **4 palettes** (`Teal`, `Cobalt`, `Violet`, `Amber`), mode **Clair / Sombre** et interface **EN / FR**.
+- **Filtres et exports interactifs** : filtrage des 12 codeurs IA, filtres du Radar GitHub, tri de la consommation de tokens par projet et aperçu des exports de logs anonymisés.
+- **Utilisation hors-ligne** : clonez le dépôt et ouvrez directement `docs/index.html` dans votre navigateur, sans aucune dépendance externe.
 <a id="nouveautes"></a>
 ## Nouveautés majeures (`v9.1` – `v9.3.1`)
 
