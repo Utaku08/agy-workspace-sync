@@ -1,0 +1,2017 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-palette="teal">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agy-Workspace-Sync v9.3.1 — Interactive Dashboard Demo</title>
+  <!-- Zero-dependency, 100% self-contained Material Design 3 interactive showcase -->
+  <style>
+    /* =========================================================================
+       1. DESIGN TOKENS & PALETTES (Material Design 3 Edge-to-Edge)
+       ========================================================================= */
+    :root {
+      --bg-canvas: #0f1315;
+      --bg-rail: #0c1012;
+      --bg-surface: #151b1e;
+      --bg-surface-2: #1b2327;
+      --bg-surface-hover: #202a2f;
+      --border: #242f34;
+      --border-strong: #314047;
+      --text-main: #e6eef0;
+      --text-muted: #8fa3ac;
+      --text-dim: #62757e;
+
+      /* Semantic Colors */
+      --green: #4ade80;
+      --green-bg: rgba(74, 222, 128, 0.12);
+      --green-border: rgba(74, 222, 128, 0.32);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --amber-border: rgba(245, 158, 11, 0.36);
+      --red: #f87171;
+      --red-bg: rgba(248, 113, 113, 0.14);
+      --red-border: rgba(248, 113, 113, 0.36);
+      --blue: #60a5fa;
+      --blue-bg: rgba(96, 165, 250, 0.14);
+      --blue-border: rgba(96, 165, 250, 0.32);
+
+      /* Default Palette: Teal */
+      --accent: #6cd4ca;
+      --accent-strong: #76d7cd;
+      --accent-on: #08201e;
+      --accent-soft: rgba(108, 212, 202, 0.13);
+      --accent-border: rgba(108, 212, 202, 0.38);
+
+      --radius: 12px;
+      --radius-sm: 8px;
+      --radius-pill: 999px;
+      --rail-w: 72px;
+      --header-h: 64px;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    [data-palette="cobalt"] {
+      --accent: #60a5fa;
+      --accent-strong: #7bb4fc;
+      --accent-on: #08182e;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --accent-border: rgba(96, 165, 250, 0.4);
+    }
+
+    [data-palette="violet"] {
+      --accent: #c084fc;
+      --accent-strong: #cc99fd;
+      --accent-on: #1e0a33;
+      --accent-soft: rgba(192, 132, 252, 0.14);
+      --accent-border: rgba(192, 132, 252, 0.4);
+    }
+
+    [data-palette="amber"] {
+      --accent: #fbbf24;
+      --accent-strong: #fcd34d;
+      --accent-on: #261904;
+      --accent-soft: rgba(251, 191, 36, 0.14);
+      --accent-border: rgba(251, 191, 36, 0.4);
+    }
+
+    [data-theme="light"] {
+      --bg-canvas: #f2f5f6;
+      --bg-rail: #e9eff1;
+      --bg-surface: #ffffff;
+      --bg-surface-2: #f4f7f8;
+      --bg-surface-hover: #eaf0f2;
+      --border: #d5e0e4;
+      --border-strong: #b9cad0;
+      --text-main: #121c20;
+      --text-muted: #52656e;
+      --text-dim: #7a8d96;
+      --shadow: 0 12px 28px rgba(15, 23, 28, 0.12);
+    }
+
+    [data-theme="light"][data-palette="teal"] {
+      --accent: #0f766e;
+      --accent-strong: #0d9488;
+      --accent-on: #ffffff;
+      --accent-soft: rgba(13, 148, 136, 0.12);
+      --accent-border: rgba(13, 148, 136, 0.35);
+    }
+
+    [data-theme="light"][data-palette="cobalt"] {
+      --accent: #2563eb;
+      --accent-strong: #3b82f6;
+      --accent-on: #ffffff;
+    }
+
+    [data-theme="light"][data-palette="violet"] {
+      --accent: #7c3aed;
+      --accent-strong: #8b5cf6;
+      --accent-on: #ffffff;
+    }
+
+    [data-theme="light"][data-palette="amber"] {
+      --accent: #d97706;
+      --accent-strong: #f59e0b;
+      --accent-on: #ffffff;
+    }
+
+    /* =========================================================================
+       2. RESET & LAYOUT SHELL
+       ========================================================================= */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--bg-canvas);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+      width: 100%;
+    }
+
+    /* Left Navigation Rail */
+    .nav-rail {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: var(--rail-w);
+      background: var(--bg-rail);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 6px;
+      gap: 4px;
+      z-index: 40;
+      overflow-y: auto;
+    }
+
+    .nav-item {
+      width: 58px;
+      min-height: 48px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      transition: background 0.16s, color 0.16s, border-color 0.16s;
+      padding: 5px 2px;
+    }
+
+    .nav-item svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .nav-item span {
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 54px;
+    }
+
+    .nav-item:hover {
+      background: var(--bg-surface-hover);
+      color: var(--text-main);
+    }
+
+    .nav-item.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+
+    /* Main Column */
+    .main-col {
+      margin-left: var(--rail-w);
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Header Bar */
+    .top-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      min-height: var(--header-h);
+      background: var(--bg-canvas);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-block h1 {
+      font-size: 16.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* SSE Progress Banner */
+    .sse-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 20px;
+      background: var(--accent-soft);
+      border-bottom: 1px solid var(--accent-border);
+      font-size: 12px;
+    }
+
+    .sse-banner.visible { display: flex; }
+
+    .sse-track {
+      flex: 1;
+      max-width: 280px;
+      height: 6px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-surface-2);
+      overflow: hidden;
+    }
+
+    .sse-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.25s ease;
+    }
+
+    /* Content Viewport */
+    .view-container {
+      padding: 18px 20px 36px;
+      width: 100%;
+      max-width: 1600px;
+    }
+
+    .view-section { display: none; animation: fadeIn 0.18s ease; }
+    .view-section.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* =========================================================================
+       3. REUSABLE M3 COMPONENTS (Buttons, Pills, Cards, Tables, Inputs)
+       ========================================================================= */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-main);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover { background: var(--bg-surface-hover); border-color: var(--accent-border); }
+
+    .btn-primary {
+      background: var(--accent-strong);
+      color: var(--accent-on);
+      border-color: transparent;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.06);
+      background: var(--accent-strong);
+    }
+
+    .btn-soft {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent-border);
+    }
+
+    .btn-danger {
+      background: var(--red-bg);
+      color: var(--red);
+      border-color: var(--red-border);
+    }
+
+    .btn-sm { padding: 5px 11px; font-size: 11.5px; }
+
+    .select-pill {
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-main);
+      font-size: 12px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .score-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px 4px 6px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-2);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .pill-teal { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
+    .pill-green { background: var(--green-bg); color: var(--green); border-color: var(--green-border); }
+    .pill-amber { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-border); }
+    .pill-red { background: var(--red-bg); color: var(--red); border-color: var(--red-border); }
+    .pill-blue { background: var(--blue-bg); color: var(--blue); border-color: var(--blue-border); }
+
+    .view-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .view-head h2 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px 16px;
+    }
+
+    .card-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 112px;
+    }
+
+    .kpi-label { font-size: 11.5px; color: var(--text-muted); }
+    .kpi-val { font-size: 21px; font-weight: 700; margin: 4px 0; letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 11px; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .grid-radar { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+    .grid-settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(295px, 1fr)); gap: 14px; }
+
+    /* Progress Bars */
+    .bar-row { margin-bottom: 11px; }
+    .bar-meta { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; gap: 8px; }
+    .bar-track {
+      height: 7px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-surface-2);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: var(--radius-pill);
+      background: var(--accent);
+      transition: width 0.35s ease;
+    }
+
+    /* Multi-segment context bar */
+    .seg-bar {
+      display: flex;
+      height: 10px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-surface-2);
+      overflow: hidden;
+      margin: 10px 0;
+    }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td {
+      text-align: left;
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th {
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 11.5px;
+      user-select: none;
+    }
+    th.sortable { cursor: pointer; }
+    th.sortable:hover { color: var(--accent); }
+    tbody tr { transition: background 0.12s; }
+    tbody tr.clickable { cursor: pointer; }
+    tbody tr:hover { background: var(--bg-surface-hover); }
+
+    /* Filter Bars & Inputs */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .chip {
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-muted);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chip:hover { color: var(--text-main); border-color: var(--accent-border); }
+    .chip.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent-border);
+      font-weight: 600;
+    }
+
+    .input-box {
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-canvas);
+      color: var(--text-main);
+      outline: none;
+      min-width: 210px;
+    }
+    .input-box:focus { border-color: var(--accent); }
+
+    .mono { font-family: var(--font-mono); font-size: 11.5px; }
+    .muted { color: var(--text-muted); }
+    .mt-12 { margin-top: 12px; }
+    .mb-12 { margin-bottom: 12px; }
+    .flex-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .space-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+    /* Console Box */
+    .console-box {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      max-height: 220px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      line-height: 1.5;
+    }
+
+    /* Settings Form Rows */
+    .setting-field { margin-bottom: 12px; }
+    .setting-field label { display: block; font-size: 12px; font-weight: 500; margin-bottom: 4px; }
+    .setting-help { font-size: 11px; color: var(--text-dim); margin-top: 3px; }
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+    .check-row input[type="checkbox"] {
+      accent-color: var(--accent);
+      margin-top: 2px;
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    .sticky-footer {
+      position: sticky;
+      bottom: 0;
+      margin-top: 16px;
+      padding: 12px 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      box-shadow: var(--shadow);
+    }
+
+    /* Side Sheet (Projects Detail) */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      z-index: 60;
+      display: none;
+      justify-content: flex-end;
+    }
+    .sheet-backdrop.open { display: flex; }
+    .side-sheet {
+      width: min(460px, 94vw);
+      height: 100%;
+      background: var(--bg-surface);
+      border-left: 1px solid var(--border-strong);
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: var(--shadow);
+      animation: slideLeft 0.2s ease;
+    }
+    @keyframes slideLeft {
+      from { transform: translateX(30px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    /* Modal Dialog */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      z-index: 70;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: min(640px, 96vw);
+      max-height: 86vh;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 18px 20px;
+      overflow-y: auto;
+      box-shadow: var(--shadow);
+    }
+
+    /* Toast Notification */
+    .toast-stack {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      background: var(--bg-surface-2);
+      border: 1px solid var(--accent-border);
+      color: var(--text-main);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      box-shadow: var(--shadow);
+      animation: fadeIn 0.16s ease;
+      pointer-events: auto;
+    }
+
+    /* Details / Summary */
+    details summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      padding: 6px 0;
+      user-select: none;
+    }
+    details summary:hover { color: var(--accent); }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1280px) {
+      .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (max-width: 900px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 720px) {
+      .nav-rail {
+        top: auto;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        height: 62px;
+        flex-direction: row;
+        justify-content: flex-start;
+        border-right: none;
+        border-top: 1px solid var(--border);
+        padding: 4px 8px;
+        overflow-x: auto;
+      }
+      .main-col { margin-left: 0; padding-bottom: 70px; }
+      .top-header { padding: 10px 14px; }
+      .view-container { padding: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== LEFT NAVIGATION RAIL ==================== -->
+    <nav class="nav-rail" id="nav-rail" aria-label="Main navigation">
+      <button class="nav-item active" data-view="overview">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span data-i18n="nav_overview">Overview</span>
+      </button>
+      <button class="nav-item" data-view="projects">
+        <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span data-i18n="nav_projects">Projects</span>
+      </button>
+      <button class="nav-item" data-view="tokens">
+        <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span data-i18n="nav_tokens">Tokens</span>
+      </button>
+      <button class="nav-item" data-view="cleanup">
+        <svg viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+        <span data-i18n="nav_cleanup">Cleanup</span>
+      </button>
+      <button class="nav-item" data-view="tools">
+        <svg viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        <span data-i18n="nav_tools">Tools</span>
+      </button>
+      <button class="nav-item" data-view="release">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span data-i18n="nav_release">Release</span>
+      </button>
+      <button class="nav-item" data-view="radar">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+        <span data-i18n="nav_radar">Radar</span>
+      </button>
+      <button class="nav-item" data-view="logs">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg>
+        <span data-i18n="nav_logs">Logs</span>
+      </button>
+      <button class="nav-item" data-view="settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span data-i18n="nav_settings">Settings</span>
+      </button>
+      <button class="nav-item" data-view="about">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <span data-i18n="nav_about">About</span>
+      </button>
+    </nav>
+
+    <!-- ==================== MAIN COLUMN ==================== -->
+    <div class="main-col">
+      <!-- Top Header -->
+      <header class="top-header">
+        <div class="brand-block">
+          <h1>Agy-Workspace-Sync <span class="pill pill-teal">v9.3.1</span></h1>
+          <div class="brand-sub" data-i18n="header_sub">Interactive Demo Sandbox · Live Control Center · Secrets masked (***REDACTED***)</div>
+        </div>
+        <div class="header-controls">
+          <button class="btn" id="btn-quick-sync" data-i18n="btn_quick_sync">Quick Sync</button>
+          <button class="btn btn-primary" id="btn-deep-audit" data-i18n="btn_deep_audit">Deep Audit</button>
+          <button class="btn" id="btn-synthesis" data-i18n="btn_synthesis">Synthesis</button>
+
+          <div class="score-pill" title="Global Workspace Health Score">
+            <svg width="22" height="22" viewBox="0 0 36 36">
+              <circle cx="18" cy="18" r="15" fill="none" stroke="var(--border-strong)" stroke-width="3.5" />
+              <circle cx="18" cy="18" r="15" fill="none" stroke="var(--green)" stroke-width="3.5" stroke-dasharray="83 100" stroke-linecap="round" transform="rotate(-90 18 18)" />
+            </svg>
+            <span>88/100</span>
+            <span class="pill pill-green" data-i18n="status_healthy">Healthy</span>
+          </div>
+
+          <select class="select-pill" id="palette-select" aria-label="Color palette">
+            <option value="teal">Teal</option>
+            <option value="cobalt">Cobalt</option>
+            <option value="violet">Violet</option>
+            <option value="amber">Amber</option>
+          </select>
+
+          <button class="btn btn-sm" id="btn-theme-toggle">◐ Dark</button>
+          <button class="btn btn-sm btn-soft" id="btn-lang-toggle">EN / FR</button>
+        </div>
+      </header>
+
+      <!-- Simulated SSE Progress Banner -->
+      <div class="sse-banner" id="sse-banner">
+        <span id="sse-label" class="mono">SSE stream active...</span>
+        <div class="sse-track"><div class="sse-fill" id="sse-fill"></div></div>
+        <span id="sse-pct" class="mono">0%</span>
+      </div>
+
+      <!-- ==================== VIEWS CONTAINER ==================== -->
+      <main class="view-container">
+
+        <!-- 1. OVERVIEW -->
+        <section class="view-section active" id="view-overview">
+          <div class="view-head">
+            <h2 data-i18n="nav_overview">Overview</h2>
+            <span class="muted" data-i18n="ov_indexed">6 demo projects indexed · 0-Token local mode</span>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label" data-i18n="kpi_health">Health Score</div>
+              <div class="kpi-val" style="color:var(--green)">88/100</div>
+              <div class="kpi-sub"><span>1 deduction</span> <span style="color:var(--green)">+5 vs prev</span></div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label" data-i18n="kpi_ui">UI Average</div>
+              <div class="kpi-val">84/100</div>
+              <div class="kpi-sub"><span>12 audited</span> <span>0 vs prev</span></div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label" data-i18n="kpi_dlp">DLP (real / fixtures)</div>
+              <div class="kpi-val" style="color:var(--green)">0</div>
+              <div class="kpi-sub"><span>0 test-fixtures</span> <span>0 vs prev</span></div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Doc-drift</div>
+              <div class="kpi-val" style="color:var(--amber)">4</div>
+              <div class="kpi-sub"><span>2 projects</span> <span>0 vs prev</span></div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">MCP &amp; runtime</div>
+              <div class="kpi-val" style="color:var(--green)">OK</div>
+              <div class="kpi-sub">
+                <span class="pill">stdio 4</span>
+                <span class="pill">remote 1</span>
+                <span class="pill">disabled 0</span>
+                <span class="pill pill-green">Context Mode 2.3.0</span>
+                <span class="pill pill-green">ADB 1.0.41</span>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Skills / packs</div>
+              <div class="kpi-val">11</div>
+              <div class="kpi-sub"><span>5 packs, 0 untracked</span></div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label" data-i18n="kpi_quotas">Quotas &amp; Context</div>
+              <div class="kpi-val">12.8% ctx</div>
+              <div class="kpi-sub">
+                <span class="pill">7d Quota 68.4%</span>
+                <span class="pill">CM 707k tok</span>
+                <span class="pill pill-amber">1 anom.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-title"><span data-i18n="ov_health_details">Health Details (1)</span></div>
+              <p class="mb-12"><span style="color:var(--red);font-weight:600">-3 pts:</span> <span class="mono">dir:.gemini (Antigravity/Skills)</span>: 2 stale symlink(s) detected in offload mirror</p>
+              <button class="btn btn-soft" onclick="switchView('projects')" data-i18n="btn_inspect_projects">Inspect Projects</button>
+            </div>
+            <div class="card">
+              <div class="card-title"><span data-i18n="ov_storage">Storage &amp; Hygiene</span></div>
+              <p class="muted mb-12">Measured: <strong style="color:var(--text-main)">3987.5 MiB</strong>, cleanable: <strong style="color:var(--amber)">1374.0 MiB</strong><br/>DLP Alerts: 0 real, 0 fixture(s)</p>
+              <div class="flex-row">
+                <button class="btn" onclick="switchView('cleanup')" data-i18n="btn_open_cleanup">Open Cleanup</button>
+                <button class="btn" onclick="switchView('radar')" data-i18n="btn_open_radar">Open Radar</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. PROJECTS -->
+        <section class="view-section" id="view-projects">
+          <div class="view-head">
+            <h2 data-i18n="proj_title">Multi-Project Forensics (0-Token AST)</h2>
+            <span class="muted" data-i18n="proj_hint">Click any row to open the Forensic Side Sheet</span>
+          </div>
+
+          <div class="filter-bar">
+            <input type="text" class="input-box" id="proj-search" placeholder="Filter projects..." />
+            <button class="chip active" data-stack="All">All</button>
+            <button class="chip" data-stack="Python">Python</button>
+            <button class="chip" data-stack="Rust">Rust</button>
+            <button class="chip" data-stack="Kotlin">Kotlin</button>
+            <button class="chip" data-stack="TypeScript">TypeScript</button>
+          </div>
+
+          <div class="card table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Project</th>
+                  <th>Stack</th>
+                  <th>Files</th>
+                  <th>AST Nodes</th>
+                  <th>Import Cycles</th>
+                  <th>Monoliths</th>
+                  <th>Doc-Drift</th>
+                  <th>UI Check</th>
+                </tr>
+              </thead>
+              <tbody id="proj-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 3. TOKENS & QUOTAS -->
+        <section class="view-section" id="view-tokens">
+          <div class="view-head">
+            <h2 data-i18n="tok_title">Tokens &amp; Quotas</h2>
+            <div class="flex-row">
+              <span class="pill pill-teal">Antigravity Model</span>
+              <button class="btn btn-sm" id="btn-refresh-telemetry" data-i18n="btn_refresh_tel">Refresh Telemetry</button>
+            </div>
+          </div>
+
+          <div class="grid-2 mb-12">
+            <div class="card">
+              <div class="card-title">
+                <span data-i18n="tok_ctx_win">Context Window &amp; Breakdown</span>
+                <span class="pill pill-teal mono">25,581 / 200,000 (12.8%)</span>
+              </div>
+              <div class="muted" style="font-size:11.5px">Live calls: 0 | Sources: AGY-Context, Context Mode, Conversations, .agent/ HOT</div>
+              <div class="seg-bar" title="System Prompt 87% / MCP 13%">
+                <div style="width:11.1%;background:var(--accent)"></div>
+                <div style="width:1.7%;background:var(--amber)"></div>
+              </div>
+              <div class="flex-row muted mb-12" style="font-size:11.5px">
+                <span><strong style="color:var(--accent)">●</strong> System prompt 22,308</span>
+                <span><strong style="color:var(--amber)">●</strong> MCP 3,273</span>
+                <span><strong style="color:var(--blue)">●</strong> Tools 0</span>
+                <span><strong>●</strong> Messages 0</span>
+              </div>
+              <div class="flex-row">
+                <span class="pill pill-green">Context Mode active</span>
+                <span class="pill">Saved: 707,781 tok</span>
+                <span class="pill">Filtered: 96.4%</span>
+                <span class="pill">Cutoff: 8.0 KB</span>
+                <span class="pill">Sources: 67</span>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title"><span data-i18n="tok_burn">Quotas &amp; Burn Rate</span></div>
+              <div class="bar-row">
+                <div class="bar-meta"><span>Gemini 7d</span><span class="mono">68.4% remaining</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width:68.4%"></div></div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-meta"><span>Gemini 5h</span><span class="mono">73.1% remaining</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width:73.1%"></div></div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-meta"><span>Claude / GPT 7d</span><span class="mono">50.0% remaining</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width:50%"></div></div>
+              </div>
+              <div class="bar-row" style="margin-bottom:0">
+                <div class="bar-meta"><span>Claude / GPT 5h</span><span class="mono">100.0% remaining</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card mb-12">
+            <div class="card-title">
+              <span data-i18n="tok_audit">Antigravity Config Audit &amp; Anomalies</span>
+              <span class="pill pill-amber">1 warning</span>
+            </div>
+            <div class="card mb-12" style="background:var(--bg-canvas)">
+              <div class="flex-row mb-12"><span class="pill pill-amber">WARN</span><strong>Antigravity debug port disabled</strong></div>
+              <p class="muted" style="font-size:12px">DevToolsActivePort absent — AGY-Context cannot collect live calls. Action: relaunch with <span class="mono">--remote-debugging-port=0</span> or use Fast-Tier Executor.</p>
+            </div>
+            <div class="card" style="background:var(--bg-canvas)">
+              <div class="flex-row mb-12"><span class="pill pill-blue">INFO</span><strong>Context Mode savings optimal — 96.4% noise filtered</strong></div>
+              <p class="muted" style="font-size:12px">707,781 tokens saved across 67 local sources before LLM ingestion.</p>
+            </div>
+          </div>
+
+          <div class="card table-wrap">
+            <div class="card-title">
+              <span data-i18n="tok_table">Consumption Breakdown by Project (click headers to sort)</span>
+              <span class="muted" style="font-size:11.5px">6 entries</span>
+            </div>
+            <table id="tok-table">
+              <thead>
+                <tr>
+                  <th class="sortable" data-sort="name">Project ↕</th>
+                  <th class="sortable" data-sort="total">Total ↕</th>
+                  <th class="sortable" data-sort="prompt">Prompt/.agent ↕</th>
+                  <th class="sortable" data-sort="mcp">MCP ↕</th>
+                  <th class="sortable" data-sort="tools">Tools ↕</th>
+                  <th class="sortable" data-sort="messages">Messages ↕</th>
+                  <th class="sortable" data-sort="saved">Saved (CM) ↕</th>
+                  <th class="sortable" data-sort="hot">HOT (L) ↕</th>
+                  <th>Skills &amp; Tools</th>
+                </tr>
+              </thead>
+              <tbody id="tok-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 4. CLEANUP & STORAGE -->
+        <section class="view-section" id="view-cleanup">
+          <div class="view-head">
+            <h2 data-i18n="clean_title">Cleanup &amp; Storage</h2>
+            <div class="flex-row">
+              <span class="mono muted">~/.gemini &amp; ~/.cargo</span>
+              <button class="btn btn-primary" id="btn-scan-caches" data-i18n="btn_scan_caches">Scan Caches</button>
+              <button class="btn btn-soft" id="btn-clean-dryrun" data-i18n="btn_clean_dry">Clean SAFE (Dry-Run)</button>
+            </div>
+          </div>
+
+          <div class="card mb-12 muted" id="clean-status-banner">
+            Click <strong>Scan Caches</strong> to inspect SAFE, REVIEW, and SYSTEM_RO targets protected by Hard Sanctuary.
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-title">
+                <span class="mono">~/.gemini</span>
+                <span class="muted" style="font-size:12px">2441.0 MiB, cleanable 2.6 MiB</span>
+              </div>
+              <div class="muted mb-12 mono" style="font-size:11px">Offloaded to /mnt/dev-ssd/offload/.gemini</div>
+
+              <div class="bar-row"><div class="bar-meta"><span class="mono">antigravity/</span><span>2380.7 MiB (98%)</span></div><div class="bar-track"><div class="bar-fill" style="width:98%"></div></div></div>
+              <div class="bar-row"><div class="bar-meta"><span class="mono">config/</span><span>57.3 MiB (2%)</span></div><div class="bar-track"><div class="bar-fill" style="width:4%"></div></div></div>
+              <div class="bar-row"><div class="bar-meta"><span class="mono">antigravity-cli/</span><span>2.7 MiB (0.1%)</span></div><div class="bar-track"><div class="bar-fill" style="width:2%"></div></div></div>
+              <div class="bar-row"><div class="bar-meta"><span class="mono">cache/</span><span>0.3 MiB</span></div><div class="bar-track"><div class="bar-fill" style="width:1%"></div></div></div>
+
+              <details open class="mt-12">
+                <summary>L2 antigravity/* (2380.7 MiB — Hard Sanctuary)</summary>
+                <div class="mt-12">
+                  <div class="bar-row"><div class="bar-meta"><span><span class="mono">conversations/</span> <span class="pill">protected</span></span><span>1075.2 MiB</span></div><div class="bar-track"><div class="bar-fill" style="width:45%"></div></div></div>
+                  <div class="bar-row"><div class="bar-meta"><span><span class="mono">brain/</span> <span class="pill">protected</span></span><span>972.5 MiB</span></div><div class="bar-track"><div class="bar-fill" style="width:41%"></div></div></div>
+                  <div class="bar-row"><div class="bar-meta"><span><span class="mono">plugin_bin/</span> <span class="pill">protected</span></span><span>166.9 MiB</span></div><div class="bar-track"><div class="bar-fill" style="width:8%"></div></div></div>
+                  <div class="bar-row"><div class="bar-meta"><span><span class="mono">worktrees/</span> <span class="pill">protected</span></span><span>104.7 MiB</span></div><div class="bar-track"><div class="bar-fill" style="width:5%"></div></div></div>
+                  <div class="bar-row"><div class="bar-meta"><span><span class="mono">plugin_data/</span> <span class="pill">protected</span></span><span>39.4 MiB</span></div><div class="bar-track"><div class="bar-fill" style="width:3%"></div></div></div>
+                  <div class="bar-row"><div class="bar-meta"><span><span class="mono">scratch/</span> <span class="pill">protected</span></span><span>2.7 MiB</span></div><div class="bar-track"><div class="bar-fill" style="width:1%"></div></div></div>
+                  <div class="bar-row"><div class="bar-meta"><span><span class="mono">cache/</span> <span class="pill pill-green">safe</span></span><span>2.3 MiB</span></div><div class="bar-track"><div class="bar-fill" style="width:1%;background:var(--green)"></div></div></div>
+                  <div class="bar-row"><div class="bar-meta"><span><span class="mono">annotations/</span> <span class="pill">protected</span></span><span>1.3 MiB</span></div><div class="bar-track"><div class="bar-fill" style="width:1%"></div></div></div>
+                </div>
+              </details>
+            </div>
+
+            <div class="card">
+              <div class="card-title">
+                <span class="mono">~/.cargo</span>
+                <span class="muted" style="font-size:12px">1546.5 MiB, cleanable 1371.4 MiB</span>
+              </div>
+              <div class="muted mb-12 mono" style="font-size:11px">Offloaded to /mnt/dev-ssd/offload/cargo_home</div>
+
+              <div class="bar-row"><div class="bar-meta"><span class="mono">registry/</span><span>1425.8 MiB (92%)</span></div><div class="bar-track"><div class="bar-fill" style="width:92%"></div></div></div>
+              <div class="bar-row"><div class="bar-meta"><span class="mono">advisory-db/</span><span>67.9 MiB (4%)</span></div><div class="bar-track"><div class="bar-fill" style="width:5%"></div></div></div>
+              <div class="bar-row"><div class="bar-meta"><span class="mono">bin/</span><span>52.6 MiB (3%)</span></div><div class="bar-track"><div class="bar-fill" style="width:4%"></div></div></div>
+
+              <div class="card mt-12" style="background:var(--bg-canvas)">
+                <span class="muted">Cleanable cache <span class="mono">registry/cache</span> &amp; sources: </span>
+                <strong style="color:var(--amber)">1371.4 MiB</strong>
+                <span class="muted mono"> (registry/src 1288.3 MiB, registry/cache 83.1 MiB)</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. TOOLS & AGENTS -->
+        <section class="view-section" id="view-tools">
+          <div class="view-head">
+            <h2 data-i18n="tools_title">Tools &amp; Agents</h2>
+            <div class="flex-row">
+              <button class="btn btn-sm" onclick="showToast('Agents refreshed: 3/12 detected (read-only)')">Refresh Agents</button>
+              <button class="btn btn-sm" onclick="showToast('v9.3.1 is up to date (allowlisted GitHub check)')">Check Updates</button>
+              <button class="btn btn-sm btn-soft" onclick="showToast('MCP JSON verified: 0 syntax errors, permissions 0600')">Repair MCP JSON</button>
+            </div>
+          </div>
+
+          <div class="card mb-12">
+            <div class="card-title">
+              <span data-i18n="tools_eco">Detected AI Coder Ecosystem</span>
+              <span class="pill pill-teal">3 / 12 detected</span>
+            </div>
+            <div class="grid-3 mb-12">
+              <div class="card" style="background:var(--bg-canvas)">
+                <div class="space-between mb-12"><strong>Google Antigravity</strong><span class="pill pill-green">Installed</span></div>
+                <div class="muted mono" style="font-size:11px">agy | 6 plugins, 16 skills<br/>~/.gemini<br/>~/.gemini/config/mcp_config.json</div>
+              </div>
+              <div class="card" style="background:var(--bg-canvas)">
+                <div class="space-between mb-12"><strong>Gemini CLI</strong><span class="pill pill-green">Installed</span></div>
+                <div class="muted mono" style="font-size:11px">gemini | 2 extensions<br/>~/.gemini/settings.json<br/>~/.gemini/extensions</div>
+              </div>
+              <div class="card" style="background:var(--bg-canvas)">
+                <div class="space-between mb-12"><strong>Claude Code</strong><span class="pill pill-green">Installed</span></div>
+                <div class="muted mono" style="font-size:11px">claude | 2 skills, 1 MCP<br/>~/.claude<br/>~/.claude.json</div>
+              </div>
+            </div>
+            <details>
+              <summary>9 absent agent(s) — OpenAI Codex CLI, Cursor, Windsurf, OpenCode, Cline, Roo Code, Continue, Aider, VS Code Copilot</summary>
+              <div class="flex-row mt-12">
+                <span class="pill">OpenAI Codex CLI</span><span class="pill">Cursor</span><span class="pill">Windsurf</span>
+                <span class="pill">OpenCode</span><span class="pill">Cline</span><span class="pill">Roo Code</span>
+                <span class="pill">Continue</span><span class="pill">Aider</span><span class="pill">VS Code Copilot</span>
+              </div>
+            </details>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span data-i18n="tools_plugins">Installed Plugins &amp; Skills</span>
+              <span class="pill pill-teal" id="plugin-count-badge">9 items</span>
+            </div>
+            <div class="filter-bar">
+              <input type="text" class="input-box" id="plugin-search" placeholder="Filter by name, agent, pack or path..." style="flex:1" />
+              <button class="chip active" data-agent="All">All</button>
+              <button class="chip" data-agent="Antigravity">Antigravity</button>
+              <button class="chip" data-agent="Claude Code">Claude Code</button>
+              <button class="chip" data-agent="Codex">Codex</button>
+              <button class="chip" data-agent="Other">Other</button>
+            </div>
+            <div id="plugins-list" style="display:flex;flex-direction:column;gap:8px"></div>
+          </div>
+        </section>
+
+        <!-- 6. BUILD & RELEASE -->
+        <section class="view-section" id="view-release">
+          <div class="view-head">
+            <h2 data-i18n="rel_title">Build &amp; Release</h2>
+            <div class="flex-row">
+              <select class="select-pill" id="rel-project-select">
+                <option value="agy-workspace-sync">agy-workspace-sync (v9.3.1)</option>
+                <option value="nexus-api-gateway">nexus-api-gateway (v2.4.0)</option>
+                <option value="rust-fuse-mirror">rust-fuse-mirror (v1.1.2)</option>
+              </select>
+              <button class="btn" id="btn-run-qa">Run T0 QA</button>
+              <button class="btn btn-primary" id="btn-run-preflight">Preflight Dry-Run</button>
+            </div>
+          </div>
+
+          <div class="card mb-12">
+            <div class="card-title"><span>7 Preflight Status Gates (Zero <span class="mono">--force</span> Policy)</span><span class="pill pill-green">7 / 7 PASS</span></div>
+            <div class="flex-row">
+              <span class="pill pill-green">✓ .gitignore</span>
+              <span class="pill pill-green">✓ PII / Secrets (0)</span>
+              <span class="pill pill-green">✓ AST Cycles (0)</span>
+              <span class="pill pill-green">✓ Docs Parity</span>
+              <span class="pill pill-green">✓ gh CLI (RAM-only)</span>
+              <span class="pill pill-green">✓ GPG Sign</span>
+              <span class="pill pill-green">✓ Builders Allowlisted</span>
+            </div>
+          </div>
+
+          <div class="grid-3 mb-12">
+            <div class="card">
+              <div class="card-title"><span>Debian / Ubuntu (.deb)</span><span class="pill pill-teal">Allowlisted</span></div>
+              <p class="muted mono" style="font-size:11px">scripts/build_deb.py<br/>agy-workspace-sync_9.3.1-1_all.deb</p>
+            </div>
+            <div class="card">
+              <div class="card-title"><span>Linux Portable (.pyz)</span><span class="pill pill-teal">Allowlisted</span></div>
+              <p class="muted mono" style="font-size:11px">scripts/build_portable_linux.py<br/>agy-workspace-sync-linux-portable.pyz</p>
+            </div>
+            <div class="card">
+              <div class="card-title"><span>Windows Standalone ZIP</span><span class="pill pill-teal">Allowlisted</span></div>
+              <p class="muted mono" style="font-size:11px">scripts/build_windows_standalone.py<br/>Embedded Python 3.12.9 + SHA256SUMS</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>Release Pipeline Console (Safe Branch-First Push: <span class="mono">main</span> before <span class="mono">$TAG</span>)</span></div>
+            <div class="console-box" id="release-console">[ready] Select a project and run T0 QA or Preflight Dry-Run to simulate the v9.3.1 hardened release pipeline.</div>
+          </div>
+        </section>
+
+        <!-- 7. GITHUB RADAR -->
+        <section class="view-section" id="view-radar">
+          <div class="view-head">
+            <h2 data-i18n="rad_title">GitHub Radar</h2>
+            <div class="flex-row">
+              <span class="muted" id="radar-counter">6 / 6</span>
+              <button class="btn btn-sm" id="btn-radar-restore" style="display:none">Restore Ignored</button>
+              <button class="btn btn-sm" onclick="showToast('Radar cache verified (24h local read-only cache)')">Refresh Radar</button>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <button class="chip active" data-rcat="All">All</button>
+            <button class="chip" data-rcat="Antigravity Plugin">Antigravity Plugin</button>
+            <button class="chip" data-rcat="Antigravity Skill">Antigravity Skill</button>
+            <button class="chip" data-rcat="Agent Skill">Agent Skill</button>
+            <button class="chip" data-rcat="MCP Server">MCP Server</button>
+            <button class="chip" data-rcat="Dev CLI">Dev CLI</button>
+            <label class="flex-row" style="font-size:12px;cursor:pointer"><input type="checkbox" id="radar-installable" /> Installable only</label>
+            <label class="flex-row" style="font-size:12px;cursor:pointer"><input type="checkbox" id="radar-new" /> New only</label>
+          </div>
+
+          <div class="grid-radar" id="radar-grid"></div>
+        </section>
+
+        <!-- 8. LOGS & AUDIT -->
+        <section class="view-section" id="view-logs">
+          <div class="view-head">
+            <h2 data-i18n="logs_title">Logs &amp; Audit</h2>
+            <span class="muted" id="logs-counter">6 / 6 entries</span>
+          </div>
+
+          <div class="card mb-12">
+            <div class="filter-bar">
+              <button class="chip active" data-sev="All">All</button>
+              <button class="chip" data-sev="CRITICAL">CRITICAL</button>
+              <button class="chip" data-sev="ERROR">ERROR</button>
+              <button class="chip" data-sev="WARN">WARN</button>
+              <button class="chip" data-sev="INFO">INFO</button>
+              <button class="chip" data-sev="DEBUG">DEBUG</button>
+              <select class="select-pill" id="log-module-select">
+                <option value="All">All modules</option>
+                <option value="web_app">web_app</option>
+                <option value="scanner">scanner</option>
+                <option value="security">security</option>
+                <option value="cleaner">cleaner</option>
+              </select>
+              <input type="text" class="input-box" id="log-search" placeholder="Filter message, code or project..." style="flex:1" />
+              <label class="flex-row" style="font-size:12px;cursor:pointer"><input type="checkbox" id="log-verbose" /> Verbose</label>
+              <label class="flex-row" style="font-size:12px;cursor:pointer"><input type="checkbox" id="log-anon" checked /> LLM Anonymization</label>
+            </div>
+            <div class="flex-row">
+              <button class="btn btn-primary btn-sm" onclick="openLogExport('llm')">Copy for LLM (Anonymized)</button>
+              <button class="btn btn-sm" onclick="openLogExport('md')">Export .md</button>
+              <button class="btn btn-sm" onclick="openLogExport('json')">Export .json</button>
+              <button class="btn btn-sm" onclick="openLogExport('jsonl')">Export .jsonl</button>
+              <button class="btn btn-sm" onclick="openLogExport('txt')">Export .txt</button>
+            </div>
+          </div>
+
+          <div class="card mb-12 space-between">
+            <div>
+              <strong>Internal Auto-Remediation</strong>
+              <div class="muted" style="font-size:12px">No pending internal fixes. Atomic <span class="mono">.bak.&lt;ts&gt;</span> backups enabled.</div>
+            </div>
+            <span class="pill pill-teal">0 action(s)</span>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>Log Stream (JSONL <span class="mono">0o600</span>)</span></div>
+            <div id="logs-stream" style="display:flex;flex-direction:column;gap:8px"></div>
+          </div>
+        </section>
+
+        <!-- 9. SETTINGS -->
+        <section class="view-section" id="view-settings">
+          <div class="view-head">
+            <h2 data-i18n="set_title">Settings</h2>
+            <span class="pill pill-green">Standard Mode · SCHEMA v9.3</span>
+          </div>
+
+          <div class="filter-bar" id="settings-cats">
+            <button class="chip active" data-scat="All">All</button>
+            <button class="chip" data-scat="Workspaces">Workspaces</button>
+            <button class="chip" data-scat="Analysis">Analysis</button>
+            <button class="chip" data-scat="Security">Security</button>
+            <button class="chip" data-scat="Logs & LLM">Logs &amp; LLM</button>
+            <button class="chip" data-scat="Cleanup">Cleanup</button>
+            <button class="chip" data-scat="Updates">Updates</button>
+            <button class="chip" data-scat="Radar">Radar</button>
+            <button class="chip" data-scat="Interface">Interface</button>
+            <button class="chip" data-scat="AI Optimization">AI Optimization</button>
+            <button class="chip" data-scat="Publish">Publish</button>
+          </div>
+
+          <div class="grid-settings" id="settings-grid">
+            <div class="card" data-cat="Workspaces">
+              <div class="card-title"><span>Paths &amp; Portability</span></div>
+              <div class="setting-field">
+                <label>Config file</label>
+                <div class="mono muted">~/.config/agy-workspace-sync/config.json</div>
+              </div>
+              <div class="setting-field">
+                <label>Workspace roots (project_roots)</label>
+                <input class="input-box" style="width:100%" value="~/workspace/projects" />
+              </div>
+              <div class="setting-field">
+                <label>Additional projects (extra_projects)</label>
+                <input class="input-box" style="width:100%" placeholder="None" />
+              </div>
+            </div>
+
+            <div class="card" data-cat="Analysis">
+              <div class="card-title"><span>Analysis Thresholds &amp; Performance</span></div>
+              <div class="setting-field">
+                <label>Monolith warning (lines)</label>
+                <input class="input-box" type="number" style="width:100%" value="800" />
+              </div>
+              <div class="setting-field">
+                <label>Parallel workers</label>
+                <input class="input-box" type="number" style="width:100%" value="4" />
+              </div>
+              <label class="check-row"><input type="checkbox" checked /><span>Reuse AST cache by SHA-256 hash</span></label>
+              <label class="check-row"><input type="checkbox" checked /><span>Run unslop-anything during deep audit</span></label>
+            </div>
+
+            <div class="card" data-cat="Security">
+              <div class="card-title"><span>DLP Security &amp; Remediation</span></div>
+              <label class="check-row"><input type="checkbox" checked /><span>Enable DLP secret scan</span></label>
+              <label class="check-row"><input type="checkbox" checked /><span>Verify .env / key permissions (0600)</span></label>
+              <label class="check-row"><input type="checkbox" checked /><span>Auto-backup (.bak) before remediation</span></label>
+              <div class="setting-field">
+                <label>DLP entropy threshold (bits)</label>
+                <input class="input-box" style="width:100%" value="2.5" />
+              </div>
+            </div>
+
+            <div class="card" data-cat="Logs & LLM">
+              <div class="card-title"><span>Logs, Retention &amp; LLM Export</span></div>
+              <div class="setting-field">
+                <label>Log level</label>
+                <select class="input-box" style="width:100%"><option>INFO</option><option>DEBUG</option><option>WARN</option></select>
+              </div>
+              <label class="check-row"><input type="checkbox" checked /><span>Anonymize LLM exports by default</span></label>
+              <div class="setting-field">
+                <label>Retention (days)</label>
+                <input class="input-box" type="number" style="width:100%" value="14" />
+              </div>
+            </div>
+
+            <div class="card" data-cat="Cleanup">
+              <div class="card-title"><span>Cleanup &amp; SQLite</span></div>
+              <div class="setting-field">
+                <label>SQLite WAL alert threshold (MiB)</label>
+                <input class="input-box" type="number" style="width:100%" value="32" />
+              </div>
+              <div class="setting-field">
+                <label>Cargo cache alert threshold (MiB)</label>
+                <input class="input-box" type="number" style="width:100%" value="2048" />
+              </div>
+              <label class="check-row"><input type="checkbox" checked /><span>Run SQLite wal_checkpoint(PASSIVE) + optimize</span></label>
+            </div>
+
+            <div class="card" data-cat="Updates Radar Interface AI Optimization Publish">
+              <div class="card-title"><span>Radar, UI, AI Optimization &amp; Publish</span></div>
+              <label class="check-row"><input type="checkbox" checked /><span>Auto-redirect to Synthesis after scan</span></label>
+              <label class="check-row"><input type="checkbox" checked /><span>Enforce README / CHANGELOG parity before tag</span></label>
+              <label class="check-row"><input type="checkbox" checked /><span>RAM-only credentials bridge (GIT_TERMINAL_PROMPT=0)</span></label>
+              <label class="check-row"><input type="checkbox" checked /><span>Radar 24h local cache (0-token read-only)</span></label>
+            </div>
+          </div>
+
+          <div class="sticky-footer">
+            <span class="muted" id="settings-status">Settings loaded (SCHEMA_VERSION = "9.3").</span>
+            <div class="flex-row">
+              <button class="btn btn-sm" onclick="showToast('Settings reset to v9.3 defaults')">Reset</button>
+              <button class="btn btn-sm" onclick="openSettingsJson()">Export JSON</button>
+              <button class="btn btn-sm" onclick="copyText('~/.config/agy-workspace-sync/config.json', 'Copied config path')">Copy config path</button>
+              <button class="btn btn-primary btn-sm" onclick="showToast('Settings saved atomically (0o600)')">Save</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 10. ABOUT -->
+        <section class="view-section" id="view-about">
+          <div class="view-head">
+            <h2 data-i18n="about_title">About Agy-Workspace-Sync v9.3.1</h2>
+            <a class="btn btn-soft btn-sm" href="https://github.com/Utaku08/agy-workspace-sync" target="_blank" rel="noopener noreferrer">GitHub Repository ↗</a>
+          </div>
+
+          <div class="grid-2 mb-12">
+            <div class="card">
+              <div class="card-title"><span>Verified Architecture Metrics</span><span class="pill pill-green">MIT License</span></div>
+              <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;font-size:13px">
+                <li>• <strong>Runtime:</strong> 100% Python 3.11–3.14 stdlib · <strong>0 external runtime dependencies</strong></li>
+                <li>• <strong>Modularity:</strong> 31 modules (&lt; 1,450 LOC/module) · <strong>0 DAG import cycles</strong></li>
+                <li>• <strong>Graphify AST:</strong> 1,434 nodes · 4,920 edges · 57 communities</li>
+                <li>• <strong>Quality Gates:</strong> 155 unit &amp; integration tests PASS · <span class="mono">detect.js 0/0/0</span></li>
+                <li>• <strong>Isolated Self-Test:</strong> <span class="mono">--selftest</span> sandbox with zero side effects</li>
+              </ul>
+            </div>
+
+            <div class="card">
+              <div class="card-title"><span>Security Boundary</span><span class="pill pill-teal">Zero Telemetry</span></div>
+              <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;font-size:13px">
+                <li>• <strong>Loopback Only:</strong> Binds strictly to <span class="mono">127.0.0.1:&lt;port&gt;</span> (never <span class="mono">0.0.0.0</span>)</li>
+                <li>• <strong>Authentication:</strong> 256-bit HMAC token (<span class="mono">hmac.compare_digest</span>) + strict CSP</li>
+                <li>• <strong>Request Cap:</strong> 64 KiB max HTTP body + strict <span class="mono">Host</span>/<span class="mono">Origin</span> validation</li>
+                <li>• <strong>Hard Sanctuary:</strong> Structural lock protecting OS roots, profiles, and symlinks</li>
+                <li>• <strong>PII Anonymization:</strong> Automatic redaction on all <span class="mono">#logs</span> &amp; LLM exports</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== SIDE SHEET (PROJECTS) ==================== -->
+  <div class="sheet-backdrop" id="side-sheet-backdrop">
+    <aside class="side-sheet" id="side-sheet" aria-label="Project details"></aside>
+  </div>
+
+  <!-- ==================== MODAL DIALOG ==================== -->
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal-box" id="modal-box"></div>
+  </div>
+
+  <!-- ==================== TOAST STACK ==================== -->
+  <div class="toast-stack" id="toast-stack"></div>
+
+  <script>
+    /* =========================================================================
+       1. ANONYMIZED DEMO DATASETS
+       ========================================================================= */
+    const PROJECTS = [
+      {
+        name: "agy-workspace-sync", stack: "Python", files: 55, nodes: 1434, cycles: 0, monoliths: 0, drift: 0, ui: "0/0/0",
+        cacheRatio: "98.4%", godNodes: ["redact_secrets() (55)", "_AgyRequestHandler (47)", "atomic_write() (47)"],
+        issues: ["None — strict DAG (0 cycles), all 31 modules < 1,450 LOC."],
+        prompt: "Context: agy-workspace-sync (Python 3.11-3.14 stdlib, 31 modules, 0 DAG cycles, 155 PASS). Focus on requested delta without re-indexing."
+      },
+      {
+        name: "nexus-api-gateway", stack: "TypeScript", files: 112, nodes: 2180, cycles: 1, monoliths: 1, drift: 2, ui: "0/0/0",
+        cacheRatio: "94.1%", godNodes: ["routeDispatcher() (62)", "authMiddleware() (44)"],
+        issues: ["1 import cycle in src/router/index.ts", "2 Doc-Drift items in docs/API.md"],
+        prompt: "Context: nexus-api-gateway (TypeScript, 112 files). Known: 1 import cycle in router, 2 Doc-Drift alerts. Start directly on target patch."
+      },
+      {
+        name: "rust-fuse-mirror", stack: "Rust", files: 38, nodes: 890, cycles: 0, monoliths: 0, drift: 0, ui: "N/A",
+        cacheRatio: "99.1%", godNodes: ["mount_fs() (39)", "sync_inode() (31)"],
+        issues: ["Clean build — Cargo cache offload active."],
+        prompt: "Context: rust-fuse-mirror (Rust, 38 files, 0 cycles). Offloaded Cargo registry healthy."
+      },
+      {
+        name: "k8s-audit-cli", stack: "Python", files: 44, nodes: 740, cycles: 0, monoliths: 0, drift: 2, ui: "N/A",
+        cacheRatio: "96.8%", godNodes: ["scan_cluster() (41)", "export_sarif() (28)"],
+        issues: ["2 Doc-Drift items between CLI flags and README.md"],
+        prompt: "Context: k8s-audit-cli (Python, 44 files, 0 cycles). Sync CLI flags with README.md."
+      },
+      {
+        name: "mobile-net-inspector", stack: "Kotlin", files: 86, nodes: 1620, cycles: 0, monoliths: 1, drift: 0, ui: "0/0/0",
+        cacheRatio: "92.5%", godNodes: ["PacketCaptureService (51)", "TlsParser (37)"],
+        issues: ["1 file > 800 LOC (PacketCaptureService.kt — outline-first recommended)"],
+        prompt: "Context: mobile-net-inspector (Kotlin, 86 files, 0 cycles). Use outline-first on PacketCaptureService.kt."
+      },
+      {
+        name: "telemetry-core", stack: "Rust", files: 29, nodes: 615, cycles: 0, monoliths: 0, drift: 0, ui: "N/A",
+        cacheRatio: "99.5%", godNodes: ["SqliteReaderRO (34)", "RingBuffer (29)"],
+        issues: ["Read-only SQLite telemetry verified (?mode=ro)."],
+        prompt: "Context: telemetry-core (Rust, 29 files, 0 cycles). Read-only SQLite ingestion verified."
+      }
+    ];
+
+    const TOKEN_ROWS = [
+      { name: "_global_unattributed", total: 997581, prompt: 3828, mcp: 3273, tools: 0, messages: 990480, saved: 68131, hot: 0, skills: "0 sk / 0 out" },
+      { name: "agy-workspace-sync", total: 492072, prompt: 552, mcp: 0, tools: 0, messages: 491520, saved: 416233, hot: 26, skills: "5 sk / 2 out" },
+      { name: "nexus-api-gateway", total: 651855, prompt: 3135, mcp: 0, tools: 0, messages: 648720, saved: 112400, hot: 62, skills: "2 sk / 1 out" },
+      { name: "rust-fuse-mirror", total: 311060, prompt: 380, mcp: 0, tools: 0, messages: 310680, saved: 64210, hot: 28, skills: "1 sk / 0 out" },
+      { name: "k8s-audit-cli", total: 255711, prompt: 951, mcp: 0, tools: 0, messages: 254760, saved: 28900, hot: 60, skills: "1 sk / 1 out" },
+      { name: "telemetry-core", total: 148200, prompt: 410, mcp: 0, tools: 0, messages: 147790, saved: 17907, hot: 18, skills: "0 sk / 0 out" }
+    ];
+
+    const PLUGINS = [
+      { type: "Plugin", name: "agy-fast", agent: "Antigravity", ver: "0.4.1", src: "local", mcp: true, path: "~/.gemini/config/plugins/agy-fast" },
+      { type: "Plugin", name: "context-mode", agent: "Antigravity", ver: "2.3.0", src: "npm", mcp: false, path: "~/.gemini/config/plugins/context-mode" },
+      { type: "Plugin", name: "context-viewer", agent: "Antigravity", ver: "1.2.33", src: "npm", mcp: false, path: "~/.gemini/config/plugins/context-viewer" },
+      { type: "Plugin", name: "google-antigravity-sdk", agent: "Antigravity", ver: "0.0.9", src: "local", mcp: false, path: "~/.gemini/config/plugins/google-antigravity-sdk" },
+      { type: "Plugin", name: "modern-web-guidance", agent: "Antigravity", ver: "1.0.5", src: "local", mcp: false, path: "~/.gemini/config/plugins/modern-web-guidance" },
+      { type: "Skill", name: "context-mode", agent: "Antigravity", ver: "—", src: "pack", mcp: false, path: "~/.gemini/config/plugins/context-mode/skills/context-mode" },
+      { type: "Skill", name: "ast-forensics", agent: "Claude Code", ver: "—", src: "local", mcp: false, path: "~/.claude/skills/ast-forensics" },
+      { type: "Plugin", name: "mcp-sqlite-ro", agent: "Claude Code", ver: "1.1.0", src: "local", mcp: true, path: "~/.claude/plugins/mcp-sqlite-ro" },
+      { type: "Skill", name: "release-hygiene", agent: "Other", ver: "—", src: "local", mcp: false, path: "~/.agents/skills/release-hygiene" }
+    ];
+
+    const RADAR_ITEMS = [
+      { id: "debroid", score: 90, cat: "Agent Skill", auto: true, isNew: false, stars: 284, repo: "PatilShreyas/debroid", desc: "Headless Android debugger built for AI coding agents. Inspect memory, set breakpoints, and debug live apps.", tags: ["android", "antigravity", "kotlin"], cmd: "agy-sync --radar-install PatilShreyas/debroid" },
+      { id: "noir", score: 89, cat: "Dev CLI", auto: true, isNew: false, stars: 4034, repo: "Verlintas/NOIR", desc: "Desktop Android leak & endpoint auditor. Fast CLI tailored for adb/Android forensic workflows.", tags: ["adb", "android", "kotlin"], cmd: "agy-sync --radar-install Verlintas/NOIR" },
+      { id: "qodana", score: 89, cat: "Dev CLI", auto: true, isNew: false, stars: 241, repo: "JetBrains/qodana-cli", desc: "Official JetBrains Qodana CLI for static analysis across Python, JavaScript, TypeScript, and Kotlin.", tags: ["python", "typescript", "kotlin"], cmd: "agy-sync --radar-install JetBrains/qodana-cli" },
+      { id: "textbee", score: 88, cat: "MCP Server", auto: false, isNew: true, stars: 3483, repo: "textbee/textbee", desc: "Open-source self-hosted SMS gateway with REST API and MCP bridge integration.", tags: ["android", "mcp", "typescript"], cmd: "agy-sync --radar-install textbee/textbee" },
+      { id: "ampup", score: 85, cat: "Agent Skill", auto: true, isNew: true, stars: 84, repo: "A79-ai/ampup-memory", desc: "Portable long-term memory for AI coding agents backed by open Apache Iceberg tables.", tags: ["mcp", "python", "rust"], cmd: "agy-sync --radar-install A79-ai/ampup-memory" },
+      { id: "android-re", score: 83, cat: "MCP Server", auto: false, isNew: true, stars: 47, repo: "FlyPhantomFly/android-re-mcp", desc: "Android reverse-engineering MCP server exposing 163 tools for decompiling, hooking, and resource inspection.", tags: ["adb", "mcp", "python"], cmd: "agy-sync --radar-install FlyPhantomFly/android-re-mcp" }
+    ];
+
+    const LOG_ENTRIES = [
+      { sev: "INFO", ts: "2027-01-01T11:22:04Z", mod: "web_app", code: "SYNC_DONE", proj: "agy-workspace-sync", msg: "Quick sync completed in 142ms (SHA-256 cache hit 98.4%)." },
+      { sev: "WARN", ts: "2027-01-01T11:21:58Z", mod: "scanner", code: "PROJECT_WARN", proj: "nexus-api-gateway", msg: "1 import cycle detected in src/router/index.ts" },
+      { sev: "INFO", ts: "2027-01-01T11:21:55Z", mod: "security", code: "DLP_CLEAN", proj: "rust-fuse-mirror", msg: "0 secrets, 0 PII patterns found across 38 files." },
+      { sev: "WARN", ts: "2027-01-01T11:21:52Z", mod: "scanner", code: "DOC_DRIFT", proj: "k8s-audit-cli", msg: "2 CLI flags out of sync with README.md" },
+      { sev: "DEBUG", ts: "2027-01-01T11:21:49Z", mod: "cleaner", code: "SANCTUARY_OK", proj: "_global", msg: "Hard Sanctuary verified: 7 protected directories locked." },
+      { sev: "INFO", ts: "2027-01-01T11:21:45Z", mod: "web_app", code: "SERVER_READY", proj: "_global", msg: "Bound strictly to 127.0.0.1:48291 (256-bit HMAC token active)." }
+    ];
+
+    /* =========================================================================
+       2. I18N (EN / FR BILINGUAL TOGGLE)
+       ========================================================================= */
+    const I18N = {
+      en: {
+        nav_overview: "Overview", nav_projects: "Projects", nav_tokens: "Tokens", nav_cleanup: "Cleanup",
+        nav_tools: "Tools", nav_release: "Release", nav_radar: "Radar", nav_logs: "Logs", nav_settings: "Settings", nav_about: "About",
+        header_sub: "Interactive Demo Sandbox · Live Control Center · Secrets masked (***REDACTED***)",
+        btn_quick_sync: "Quick Sync", btn_deep_audit: "Deep Audit", btn_synthesis: "Synthesis", status_healthy: "Healthy",
+        ov_indexed: "6 demo projects indexed · 0-Token local mode", kpi_health: "Health Score", kpi_ui: "UI Average",
+        kpi_dlp: "DLP (real / fixtures)", kpi_quotas: "Quotas & Context", ov_health_details: "Health Details (1)",
+        btn_inspect_projects: "Inspect Projects", ov_storage: "Storage & Hygiene", btn_open_cleanup: "Open Cleanup", btn_open_radar: "Open Radar",
+        proj_title: "Multi-Project Forensics (0-Token AST)", proj_hint: "Click any row to open the Forensic Side Sheet",
+        tok_title: "Tokens & Quotas", btn_refresh_tel: "Refresh Telemetry", tok_ctx_win: "Context Window & Breakdown",
+        tok_burn: "Quotas & Burn Rate", tok_audit: "Antigravity Config Audit & Anomalies", tok_table: "Consumption Breakdown by Project (click headers to sort)",
+        clean_title: "Cleanup & Storage", btn_scan_caches: "Scan Caches", btn_clean_dry: "Clean SAFE (Dry-Run)",
+        tools_title: "Tools & Agents", tools_eco: "Detected AI Coder Ecosystem", tools_plugins: "Installed Plugins & Skills",
+        rel_title: "Build & Release", rad_title: "GitHub Radar", logs_title: "Logs & Audit", set_title: "Settings",
+        about_title: "About Agy-Workspace-Sync v9.3.1"
+      },
+      fr: {
+        nav_overview: "Aperçu", nav_projects: "Projets", nav_tokens: "Tokens", nav_cleanup: "Nettoyage",
+        nav_tools: "Outils", nav_release: "Release", nav_radar: "Radar", nav_logs: "Logs", nav_settings: "Paramètres", nav_about: "À propos",
+        header_sub: "Démo Interactive · Centre de contrôle Live · Secrets masqués (***REDACTED***)",
+        btn_quick_sync: "Sync rapide", btn_deep_audit: "Audit profond", btn_synthesis: "Synthèse", status_healthy: "Sain",
+        ov_indexed: "6 projets démo indexés · Mode local 0-Token", kpi_health: "Score de santé", kpi_ui: "Moyenne UI",
+        kpi_dlp: "DLP (réel / fixtures)", kpi_quotas: "Quotas & Contexte", ov_health_details: "Détail santé (1)",
+        btn_inspect_projects: "Inspecter les projets", ov_storage: "Stockage & hygiène", btn_open_cleanup: "Ouvrir Nettoyage", btn_open_radar: "Ouvrir Radar",
+        proj_title: "Forensique Multi-Projets (AST 0-Token)", proj_hint: "Cliquez sur une ligne pour ouvrir le Side Sheet forensique",
+        tok_title: "Tokens & Quotas", btn_refresh_tel: "Actualiser Télémétrie", tok_ctx_win: "Fenêtre de Contexte & Ventilation",
+        tok_burn: "Quotas & Rythme d'Épuisement", tok_audit: "Audit Configuration Antigravity & Anomalies", tok_table: "Consommation Ventilée par Projet (cliquez pour trier)",
+        clean_title: "Nettoyage & Stockage", btn_scan_caches: "Scanner les caches", btn_clean_dry: "Nettoyer SAFE (Dry-Run)",
+        tools_title: "Outils & Agents", tools_eco: "Écosystème Codeurs IA Détectés", tools_plugins: "Plugins & Skills Installés",
+        rel_title: "Build & Release", rad_title: "Radar GitHub", logs_title: "Logs & Audit", set_title: "Paramètres",
+        about_title: "À propos d'Agy-Workspace-Sync v9.3.1"
+      }
+    };
+
+    let currentLang = "en";
+    let ignoredRadar = new Set();
+    let tokSortKey = "total";
+    let tokSortAsc = false;
+
+    /* =========================================================================
+       3. CORE UTILITIES (Toasts, Clipboard, Modals, SSE Simulator)
+       ========================================================================= */
+    function showToast(msg) {
+      const stack = document.getElementById("toast-stack");
+      const el = document.createElement("div");
+      el.className = "toast";
+      el.textContent = msg;
+      stack.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    function copyText(text, label) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(label || "Copied to clipboard");
+      } catch (e) {
+        showToast("Copy unavailable in this browser context");
+      }
+      ta.remove();
+    }
+
+    function openModal(html) {
+      document.getElementById("modal-box").innerHTML = html;
+      document.getElementById("modal-backdrop").classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("modal-backdrop").classList.remove("open");
+    }
+
+    document.getElementById("modal-backdrop").addEventListener("click", (e) => {
+      if (e.target.id === "modal-backdrop") closeModal();
+    });
+
+    function runSSEJob(title, steps, onDone) {
+      const banner = document.getElementById("sse-banner");
+      const label = document.getElementById("sse-label");
+      const fill = document.getElementById("sse-fill");
+      const pct = document.getElementById("sse-pct");
+      banner.classList.add("visible");
+      let idx = 0;
+      const tick = () => {
+        const p = Math.round(((idx + 1) / steps.length) * 100);
+        label.textContent = `[SSE] ${title}: ${steps[idx]}`;
+        fill.style.width = p + "%";
+        pct.textContent = p + "%";
+        idx++;
+        if (idx < steps.length) {
+          setTimeout(tick, 320);
+        } else {
+          setTimeout(() => {
+            banner.classList.remove("visible");
+            showToast(`${title} completed (0 LLM tokens used)`);
+            if (onDone) onDone();
+          }, 350);
+        }
+      };
+      tick();
+    }
+
+    /* =========================================================================
+       4. NAVIGATION & HEADER CONTROLS
+       ========================================================================= */
+    function switchView(viewId) {
+      document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.view === viewId));
+      document.querySelectorAll(".view-section").forEach(s => s.classList.toggle("active", s.id === "view-" + viewId));
+    }
+
+    document.querySelectorAll(".nav-item").forEach(btn => {
+      btn.addEventListener("click", () => switchView(btn.dataset.view));
+    });
+
+    document.getElementById("palette-select").addEventListener("change", (e) => {
+      document.documentElement.setAttribute("data-palette", e.target.value);
+      showToast(`Palette switched to ${e.target.value}`);
+    });
+
+    document.getElementById("btn-theme-toggle").addEventListener("click", (e) => {
+      const root = document.documentElement;
+      const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      e.target.textContent = next === "dark" ? "◐ Dark" : "☀ Light";
+    });
+
+    document.getElementById("btn-lang-toggle").addEventListener("click", () => {
+      currentLang = currentLang === "en" ? "fr" : "en";
+      const dict = I18N[currentLang];
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const key = el.getAttribute("data-i18n");
+        if (dict[key]) el.textContent = dict[key];
+      });
+      showToast(currentLang === "fr" ? "Langue : Français" : "Language: English");
+    });
+
+    document.getElementById("btn-quick-sync").addEventListener("click", () => {
+      runSSEJob("Quick Sync", ["Checking SHA-256 index...", "Scanning 6 workspaces...", "Updating health score (88/100)..."]);
+    });
+
+    document.getElementById("btn-deep-audit").addEventListener("click", () => {
+      runSSEJob("Deep Forensic Audit", ["Multi-thread SHA-256 hashing (6 threads)...", "Building Graphify AST (1,434 nodes)...", "Running unslop-anything (0/0/0)...", "Verifying DLP & Hard Sanctuary..."]);
+    });
+
+    document.getElementById("btn-synthesis").addEventListener("click", () => {
+      openModal(`
+        <div class="space-between mb-12"><h3>Executive Post-Scan Synthesis</h3><button class="btn btn-sm" onclick="closeModal()">✕</button></div>
+        <div class="grid-2 mb-12">
+          <div class="card" style="background:var(--bg-canvas)"><div class="muted">Health Score Delta</div><div style="font-size:20px;font-weight:700;color:var(--green)">88 / 100 (+5)</div></div>
+          <div class="card" style="background:var(--bg-canvas)"><div class="muted">SHA-256 Cache Hit Ratio</div><div style="font-size:20px;font-weight:700;color:var(--accent)">96.7%</div></div>
+        </div>
+        <p class="muted mb-12">• 6 projects audited in <strong>0.14s</strong> with <strong>0 LLM tokens</strong>.<br/>• 0 DLP leaks, 0 DAG cycles in <span class="mono">agy-workspace-sync</span>.<br/>• 1374.0 MiB safely cleanable in <span class="mono">~/.cargo</span> &amp; <span class="mono">~/.gemini/cache</span>.</p>
+        <div class="flex-row"><button class="btn btn-primary btn-sm" onclick="closeModal();switchView('cleanup')">Go to Cleanup</button><button class="btn btn-sm" onclick="closeModal()">Close</button></div>
+      `);
+    });
+
+    /* =========================================================================
+       5. PROJECTS VIEW & SIDE SHEET
+       ========================================================================= */
+    let activeStack = "All";
+    function renderProjects() {
+      const q = document.getElementById("proj-search").value.toLowerCase();
+      const tbody = document.getElementById("proj-tbody");
+      tbody.innerHTML = "";
+      PROJECTS.filter(p => (activeStack === "All" || p.stack === activeStack) && p.name.toLowerCase().includes(q)).forEach(p => {
+        const tr = document.createElement("tr");
+        tr.className = "clickable";
+        tr.innerHTML = `
+          <td><strong>${p.name}</strong></td>
+          <td><span class="pill">${p.stack}</span></td>
+          <td class="mono">${p.files}</td>
+          <td class="mono">${p.nodes.toLocaleString()}</td>
+          <td><span class="pill ${p.cycles === 0 ? 'pill-green' : 'pill-amber'}">${p.cycles}</span></td>
+          <td class="mono">${p.monoliths}</td>
+          <td><span class="pill ${p.drift === 0 ? 'pill-green' : 'pill-amber'}">${p.drift}</span></td>
+          <td class="mono">${p.ui}</td>
+        `;
+        tr.addEventListener("click", () => openProjectSheet(p));
+        tbody.appendChild(tr);
+      });
+    }
+
+    function openProjectSheet(p) {
+      const sheet = document.getElementById("side-sheet");
+      sheet.innerHTML = `
+        <div class="space-between">
+          <div><h3>${p.name}</h3><span class="pill pill-teal">${p.stack} · ${p.files} files</span></div>
+          <button class="btn btn-sm" onclick="closeProjectSheet()">✕</button>
+        </div>
+        <div class="grid-2">
+          <div class="card" style="background:var(--bg-canvas)"><div class="muted">AST Nodes</div><strong class="mono">${p.nodes.toLocaleString()}</strong></div>
+          <div class="card" style="background:var(--bg-canvas)"><div class="muted">SHA-256 Cache</div><strong class="mono" style="color:var(--green)">${p.cacheRatio}</strong></div>
+        </div>
+        <div class="card" style="background:var(--bg-canvas)">
+          <div class="card-title"><span>God Nodes</span></div>
+          <div class="flex-row">${p.godNodes.map(g => `<span class="pill mono">${g}</span>`).join("")}</div>
+        </div>
+        <div class="card" style="background:var(--bg-canvas)">
+          <div class="card-title"><span>Detected Findings</span></div>
+          <ul style="padding-left:16px;font-size:12px" class="muted">${p.issues.map(i => `<li>${i}</li>`).join("")}</ul>
+        </div>
+        <div class="card" style="background:var(--bg-canvas)">
+          <div class="card-title"><span>0-Token Context Prompt</span></div>
+          <div class="mono muted" style="font-size:11.5px;margin-bottom:10px">${p.prompt}</div>
+          <button class="btn btn-primary btn-sm" id="btn-copy-prompt">Copy 0-Token Context Prompt</button>
+        </div>
+      `;
+      document.getElementById("side-sheet-backdrop").classList.add("open");
+      document.getElementById("btn-copy-prompt").addEventListener("click", () => copyText(p.prompt, "0-Token prompt copied!"));
+    }
+
+    function closeProjectSheet() {
+      document.getElementById("side-sheet-backdrop").classList.remove("open");
+    }
+    document.getElementById("side-sheet-backdrop").addEventListener("click", (e) => {
+      if (e.target.id === "side-sheet-backdrop") closeProjectSheet();
+    });
+
+    document.getElementById("proj-search").addEventListener("input", renderProjects);
+    document.querySelectorAll("#view-projects .chip").forEach(c => {
+      c.addEventListener("click", () => {
+        document.querySelectorAll("#view-projects .chip").forEach(x => x.classList.remove("active"));
+        c.classList.add("active");
+        activeStack = c.dataset.stack;
+        renderProjects();
+      });
+    });
+
+    /* =========================================================================
+       6. TOKENS TABLE (SORTABLE)
+       ========================================================================= */
+    function renderTokens() {
+      const sorted = [...TOKEN_ROWS].sort((a, b) => {
+        const av = a[tokSortKey], bv = b[tokSortKey];
+        if (typeof av === "string") return tokSortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+        return tokSortAsc ? av - bv : bv - av;
+      });
+      document.getElementById("tok-tbody").innerHTML = sorted.map(r => `
+        <tr>
+          <td class="mono"><strong>${r.name}</strong></td>
+          <td class="mono">${r.total.toLocaleString()}</td>
+          <td class="mono">${r.prompt.toLocaleString()}</td>
+          <td class="mono">${r.mcp.toLocaleString()}</td>
+          <td class="mono">${r.tools}</td>
+          <td class="mono">${r.messages.toLocaleString()}</td>
+          <td class="mono" style="color:var(--green)">${r.saved.toLocaleString()}</td>
+          <td><span class="pill pill-green mono">${r.hot} L</span></td>
+          <td class="muted mono">${r.skills}</td>
+        </tr>
+      `).join("");
+    }
+
+    document.querySelectorAll("#tok-table th.sortable").forEach(th => {
+      th.addEventListener("click", () => {
+        const k = th.dataset.sort;
+        if (tokSortKey === k) tokSortAsc = !tokSortAsc;
+        else { tokSortKey = k; tokSortAsc = false; }
+        renderTokens();
+      });
+    });
+
+    document.getElementById("btn-refresh-telemetry").addEventListener("click", () => {
+      showToast("Read-only SQLite telemetry refreshed (?mode=ro)");
+    });
+
+    /* =========================================================================
+       7. CLEANUP INTERACTIONS
+       ========================================================================= */
+    document.getElementById("btn-scan-caches").addEventListener("click", () => {
+      runSSEJob("Cache Scan", ["Inspecting ~/.gemini (Hard Sanctuary)...", "Inspecting ~/.cargo offload...", "Classifying SAFE / REVIEW / SYSTEM_RO..."], () => {
+        document.getElementById("clean-status-banner").innerHTML = `<span style="color:var(--green);font-weight:600">Scan complete:</span> 1374.0 MiB SAFE to clean (2.6 MiB in <span class="mono">~/.gemini/cache</span>, 1371.4 MiB in <span class="mono">~/.cargo/registry</span>). 7 protected directories locked.`;
+      });
+    });
+
+    document.getElementById("btn-clean-dryrun").addEventListener("click", () => {
+      openModal(`
+        <div class="space-between mb-12"><h3>Clean SAFE (Dry-Run Preview)</h3><button class="btn btn-sm" onclick="closeModal()">✕</button></div>
+        <div class="console-box mb-12">[dry-run] Hard Sanctuary active: 7 protected paths skipped
+[dry-run] WOULD FREE 1288.3 MiB -> /mnt/dev-ssd/offload/cargo_home/registry/src
+[dry-run] WOULD FREE   83.1 MiB -> /mnt/dev-ssd/offload/cargo_home/registry/cache
+[dry-run] WOULD FREE    2.6 MiB -> /mnt/dev-ssd/offload/.gemini/antigravity/cache
+[dry-run] SQLite maintenance: wal_checkpoint(PASSIVE) + PRAGMA optimize
+[dry-run] Total reclaimable: 1374.0 MiB (0 files modified)</div>
+        <button class="btn btn-primary btn-sm" onclick="closeModal()">Close Preview</button>
+      `);
+    });
+
+    /* =========================================================================
+       8. TOOLS & PLUGINS FILTER
+       ========================================================================= */
+    let activeAgent = "All";
+    function renderPlugins() {
+      const q = document.getElementById("plugin-search").value.toLowerCase();
+      const filtered = PLUGINS.filter(p =>
+        (activeAgent === "All" || p.agent === activeAgent) &&
+        (p.name.toLowerCase().includes(q) || p.agent.toLowerCase().includes(q) || p.path.toLowerCase().includes(q))
+      );
+      document.getElementById("plugin-count-badge").textContent = `${filtered.length} items`;
+      document.getElementById("plugins-list").innerHTML = filtered.map(p => `
+        <div class="card space-between" style="background:var(--bg-canvas);padding:10px 12px">
+          <div class="flex-row">
+            <span class="pill ${p.type === 'Plugin' ? 'pill-teal' : 'pill-blue'}">${p.type}</span>
+            <strong>${p.name}</strong>
+            <span class="muted">${p.agent}</span>
+            <span class="pill mono">${p.ver}</span>
+            <span class="pill">${p.src}</span>
+            ${p.mcp ? '<span class="pill pill-green">MCP</span>' : ''}
+          </div>
+          <span class="mono muted">${p.path}</span>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("plugin-search").addEventListener("input", renderPlugins);
+    document.querySelectorAll("#view-tools .chip").forEach(c => {
+      c.addEventListener("click", () => {
+        document.querySelectorAll("#view-tools .chip").forEach(x => x.classList.remove("active"));
+        c.classList.add("active");
+        activeAgent = c.dataset.agent;
+        renderPlugins();
+      });
+    });
+
+    /* =========================================================================
+       9. BUILD & RELEASE CONSOLE
+       ========================================================================= */
+    document.getElementById("btn-run-qa").addEventListener("click", () => {
+      const proj = document.getElementById("rel-project-select").value;
+      const box = document.getElementById("release-console");
+      box.textContent = `[T0 QA] Starting isolated sandbox checks for ${proj}...\n[PASS] py_compile / syntax check\n[PASS] 155 unit & integration tests\n[PASS] Graphify AST: 0 import cycles\n[PASS] DLP & PII scan: 0 hits\n[OK] T0 QA PASSED — ready for preflight.`;
+      showToast(`T0 QA passed for ${proj}`);
+    });
+
+    document.getElementById("btn-run-preflight").addEventListener("click", () => {
+      const proj = document.getElementById("rel-project-select").value;
+      const box = document.getElementById("release-console");
+      box.textContent = `[preflight] Project: ${proj} (dry-run)\n[PASS] .gitignore hygiene verified\n[PASS] README.md / CHANGELOG.md parity OK\n[PASS] Credentials bridge: RAM-only (GIT_TERMINAL_PROMPT=0)\n[PASS] Push order policy: origin/main BEFORE tag (zero --force)\n[PASS] Builders allowlisted: .deb, .pyz, windows-standalone.zip`;
+      showToast(`Preflight dry-run passed for ${proj}`);
+    });
+
+    /* =========================================================================
+       10. GITHUB RADAR
+       ========================================================================= */
+    let activeRadarCat = "All";
+    function renderRadar() {
+      const onlyInst = document.getElementById("radar-installable").checked;
+      const onlyNew = document.getElementById("radar-new").checked;
+      const items = RADAR_ITEMS.filter(r =>
+        !ignoredRadar.has(r.id) &&
+        (activeRadarCat === "All" || r.cat === activeRadarCat) &&
+        (!onlyInst || r.auto) &&
+        (!onlyNew || r.isNew)
+      );
+      document.getElementById("radar-counter").textContent = `${items.length} / ${RADAR_ITEMS.length}`;
+      document.getElementById("btn-radar-restore").style.display = ignoredRadar.size ? "inline-flex" : "none";
+      document.getElementById("radar-grid").innerHTML = items.map(r => `
+        <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px">
+          <div>
+            <div class="flex-row mb-12">
+              <span class="pill pill-teal">${r.score}</span>
+              <span class="pill pill-blue">${r.cat}</span>
+              ${r.auto ? '<span class="pill pill-green">Auto-Install</span>' : ''}
+              ${r.isNew ? '<span class="pill pill-amber">NEW</span>' : ''}
+              <span class="muted" style="font-size:11.5px">★ ${r.stars.toLocaleString()}</span>
+            </div>
+            <h3 style="font-size:14.5px;margin-bottom:6px">${r.repo}</h3>
+            <p class="muted" style="font-size:12px;margin-bottom:10px">${r.desc}</p>
+            <div class="flex-row">${r.tags.map(t => `<span class="pill mono">${t}</span>`).join("")}</div>
+          </div>
+          <div class="flex-row" style="margin-top:6px">
+            <button class="btn btn-sm" onclick="inspectRadar('${r.id}')">Inspect</button>
+            <button class="btn btn-sm" onclick="copyText('${r.cmd}', 'Install command copied!')">Copy Command</button>
+            <button class="btn btn-primary btn-sm" onclick="installRadar('${r.id}')">Install</button>
+            <button class="btn btn-sm" onclick="ignoreRadar('${r.id}')">Ignore</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    window.inspectRadar = (id) => {
+      const r = RADAR_ITEMS.find(x => x.id === id);
+      openModal(`
+        <div class="space-between mb-12"><h3>${r.repo}</h3><button class="btn btn-sm" onclick="closeModal()">✕</button></div>
+        <p class="muted mb-12">${r.desc}</p>
+        <div class="console-box mb-12">Category: ${r.cat}\nRelevance Score: ${r.score}/100\nStars: ${r.stars}\nVerified CLI: ${r.cmd}</div>
+        <button class="btn btn-primary btn-sm" onclick="closeModal()">Close</button>
+      `);
+    };
+
+    window.installRadar = (id) => {
+      const r = RADAR_ITEMS.find(x => x.id === id);
+      openModal(`
+        <div class="space-between mb-12"><h3>Verified Radar Install (Dry-Run)</h3><button class="btn btn-sm" onclick="closeModal()">✕</button></div>
+        <div class="console-box mb-12">$ ${r.cmd} --dry-run\n[verify] Repository allowlisted & checksum verified\n[backup] Atomic .bak snapshot prepared\n[status] Ready to mirror to active AI coding agents.</div>
+        <button class="btn btn-primary btn-sm" onclick="closeModal();showToast('Simulated install complete for ${r.repo}')">Confirm Demo Install</button>
+      `);
+    };
+
+    window.ignoreRadar = (id) => {
+      ignoredRadar.add(id);
+      renderRadar();
+      showToast("Card hidden (click Restore Ignored to undo)");
+    };
+
+    document.getElementById("btn-radar-restore").addEventListener("click", () => {
+      ignoredRadar.clear();
+      renderRadar();
+      showToast("All radar cards restored");
+    });
+
+    document.querySelectorAll("#view-radar .chip").forEach(c => {
+      c.addEventListener("click", () => {
+        document.querySelectorAll("#view-radar .chip").forEach(x => x.classList.remove("active"));
+        c.classList.add("active");
+        activeRadarCat = c.dataset.rcat;
+        renderRadar();
+      });
+    });
+    document.getElementById("radar-installable").addEventListener("change", renderRadar);
+    document.getElementById("radar-new").addEventListener("change", renderRadar);
+
+    /* =========================================================================
+       11. LOGS & AUDIT
+       ========================================================================= */
+    let activeSev = "All";
+    function renderLogs() {
+      const mod = document.getElementById("log-module-select").value;
+      const q = document.getElementById("log-search").value.toLowerCase();
+      const filtered = LOG_ENTRIES.filter(l =>
+        (activeSev === "All" || l.sev === activeSev) &&
+        (mod === "All" || l.mod === mod) &&
+        (l.msg.toLowerCase().includes(q) || l.code.toLowerCase().includes(q) || l.proj.toLowerCase().includes(q))
+      );
+      document.getElementById("logs-counter").textContent = `${filtered.length} / ${LOG_ENTRIES.length} entries`;
+      document.getElementById("logs-stream").innerHTML = filtered.map(l => {
+        const cls = l.sev === "WARN" ? "pill-amber" : l.sev === "ERROR" || l.sev === "CRITICAL" ? "pill-red" : l.sev === "INFO" ? "pill-teal" : "pill-blue";
+        return `
+          <div class="card" style="background:var(--bg-canvas);padding:10px 12px">
+            <div class="flex-row mb-12" style="margin-bottom:5px">
+              <span class="pill ${cls}">${l.sev}</span>
+              <span class="mono muted">${l.ts}</span>
+              <span class="pill mono">${l.mod}</span>
+              <span class="pill mono">${l.code}</span>
+              <span class="pill mono">[${l.proj}]</span>
+            </div>
+            <div style="font-size:12.5px">${l.msg}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.openLogExport = (fmt) => {
+      const anon = document.getElementById("log-anon").checked;
+      const sample = fmt === "json"
+        ? JSON.stringify({ anonymized: anon, version: "9.3.1", entries: LOG_ENTRIES.slice(0, 3) }, null, 2)
+        : `# Agy-Workspace-Sync Audit Export (${fmt.toUpperCase()}) | PII Anonymized: ${anon}\n` +
+          LOG_ENTRIES.map(l => `[${l.sev}] ${l.ts} ${l.mod}/${l.code} [${l.proj}] ${l.msg}`).join("\n");
+      openModal(`
+        <div class="space-between mb-12"><h3>Log Export Preview (.${fmt})</h3><button class="btn btn-sm" onclick="closeModal()">✕</button></div>
+        <div class="console-box mb-12" id="export-preview-box"></div>
+        <div class="flex-row">
+          <button class="btn btn-primary btn-sm" id="btn-copy-export">Copy Output</button>
+          <button class="btn btn-sm" onclick="closeModal()">Close</button>
+        </div>
+      `);
+      document.getElementById("export-preview-box").textContent = sample;
+      document.getElementById("btn-copy-export").addEventListener("click", () => copyText(sample, `Export (${fmt}) copied!`));
+    };
+
+    document.querySelectorAll("#view-logs .chip").forEach(c => {
+      c.addEventListener("click", () => {
+        document.querySelectorAll("#view-logs .chip").forEach(x => x.classList.remove("active"));
+        c.classList.add("active");
+        activeSev = c.dataset.sev;
+        renderLogs();
+      });
+    });
+    document.getElementById("log-module-select").addEventListener("change", renderLogs);
+    document.getElementById("log-search").addEventListener("input", renderLogs);
+
+    /* =========================================================================
+       12. SETTINGS CATEGORY FILTER & JSON EXPORT
+       ========================================================================= */
+    document.querySelectorAll("#settings-cats .chip").forEach(c => {
+      c.addEventListener("click", () => {
+        document.querySelectorAll("#settings-cats .chip").forEach(x => x.classList.remove("active"));
+        c.classList.add("active");
+        const cat = c.dataset.scat;
+        document.querySelectorAll("#settings-grid .card").forEach(card => {
+          const cats = card.dataset.cat || "";
+          card.style.display = (cat === "All" || cats.includes(cat)) ? "block" : "none";
+        });
+      });
+    });
+
+    window.openSettingsJson = () => {
+      const cfg = JSON.stringify({
+        schema_version: "9.3",
+        project_roots: ["~/workspace/projects"],
+        monolith_warn_lines: 800,
+        parallel_workers: 4,
+        dlp_enabled: true,
+        anonymize_llm_exports: true,
+        sqlite_wal_alert_mib: 32,
+        cargo_cache_alert_mib: 2048
+      }, null, 2);
+      openModal(`
+        <div class="space-between mb-12"><h3>config.json (Anonymized Export)</h3><button class="btn btn-sm" onclick="closeModal()">✕</button></div>
+        <div class="console-box mb-12">${cfg}</div>
+        <button class="btn btn-primary btn-sm" onclick="copyText(\`${cfg.replace(/`/g, '')}\`, 'JSON config copied!')">Copy JSON</button>
+      `);
+    };
+
+    /* =========================================================================
+       13. INITIAL RENDER
+       ========================================================================= */
+    renderProjects();
+    renderTokens();
+    renderPlugins();
+    renderRadar();
+    renderLogs();
+  </script>
+</body>
+</html>
