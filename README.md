@@ -1,135 +1,243 @@
 <div align="center">
 
-<img src="assets/agy-workspace-sync.svg" alt="Agy-Workspace-Sync Logo" width="96" height="96" />
+<img src="assets/hero-banner.png" alt="Agy-Workspace-Sync — 0-Token Local Cockpit, Multi-Project Forensics & 12 AI Coders" width="100%" />
+
+<br />
+
+<img src="assets/agy-workspace-sync.svg" alt="Agy-Workspace-Sync Logo" width="84" height="84" />
 
 # Agy-Workspace-Sync
 
-**Cockpit local 0-Token, Material Design 3 à bord perdu, Forensique multi-projets &amp; Multi-Codeurs IA pour Linux et Windows**
+**0-Token Local Cockpit, Edge-to-Edge Material Design 3 UI, Multi-Project Forensics & Multi-Agent AI Inventory for Linux and Windows**
 
 <p>
-  <a href="https://github.com/Utaku08/agy-workspace-sync/releases/tag/v9.3.1"><img src="https://img.shields.io/badge/version-v9.3.1-1f6feb?style=flat-square" alt="Version v9.3.1" /></a>
-  <img src="https://img.shields.io/badge/Python-3.11%E2%80%933.14%20%C2%B7%200%20d%C3%A9pendance-3776ab?style=flat-square" alt="Python 3.11-3.14 stdlib-only" />
-  <img src="https://img.shields.io/badge/tests-155%20PASS-2ea043?style=flat-square" alt="155 tests PASS" />
-  <img src="https://img.shields.io/badge/DAG-0%20cycle-0969da?style=flat-square" alt="DAG 0 cycle" />
-  <img src="https://img.shields.io/badge/Linux-.deb%20%2F%20.pyz%20%2F%20x64-f59e0b?style=flat-square" alt="Linux .deb / .pyz / x64" />
-  <img src="https://img.shields.io/badge/Windows-.exe%20%2F%20Standalone-0078d4?style=flat-square" alt="Windows .exe / Standalone" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/Licence-MIT-6e7781?style=flat-square" alt="Licence MIT" /></a>
+  <strong>🌐 English</strong> ·
+  <a href="README.fr.md">🇫🇷 Français</a>
 </p>
 
 <p>
-  <a href="#nouveautes-v90">Nouveautés v9.0</a> ·
-  <a href="#fonctionnalites">Fonctionnalités</a> ·
-  <a href="#codeurs-ia">Codeurs IA</a> ·
+  <a href="https://github.com/Utaku08/agy-workspace-sync/releases/tag/v9.3.1"><img src="https://img.shields.io/badge/version-v9.3.1-1f6feb?style=flat-square" alt="Version v9.3.1" /></a>
+  <img src="https://img.shields.io/badge/Python-3.11%E2%80%933.14%20%C2%B7%20stdlib%20only-3776ab?style=flat-square" alt="Python 3.11-3.14 stdlib only" />
+  <img src="https://img.shields.io/badge/dependencies-0%20runtime-0ea5e9?style=flat-square" alt="0 runtime dependencies" />
+  <img src="https://img.shields.io/badge/tests-155%20PASS-2ea043?style=flat-square" alt="155 tests PASS" />
+  <img src="https://img.shields.io/badge/DAG-0%20cycles-0969da?style=flat-square" alt="DAG 0 cycles" />
+  <img src="https://img.shields.io/badge/Linux-.deb%20%7C%20.pyz%20%7C%20x64-f59e0b?style=flat-square" alt="Linux .deb / .pyz / x64" />
+  <img src="https://img.shields.io/badge/Windows-.exe%20%7C%20Standalone-0078d4?style=flat-square" alt="Windows .exe / Standalone" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6e7781?style=flat-square" alt="MIT License" /></a>
+</p>
+
+<p>
+  <a href="#whats-new">What's New</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#benchmarks">Benchmarks</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#ai-coders">AI Coders</a> ·
   <a href="#installation">Installation</a> ·
-  <a href="#cli">CLI</a> ·
-  <a href="#compilation">Compilation</a> ·
-  <a href="#securite">Sécurité</a>
+  <a href="#cli-reference">CLI</a> ·
+  <a href="#security">Security</a>
 </p>
 
 </div>
 
 ---
 
-<a id="nouveautes-v90"></a>
-> ### Nouveautés majeures `v9.1`–`v9.3.1`
-> 1. **Télémétrie Antigravity / AGY-Context / Context-Mode (`v9.1`)** : collecte read-only (`?mode=ro`) sur `pricing_ledger_v1.sqlite` et `context.db`, KPI `Quota 7j` / `CM tok` / `anom.`, breakdown par projet et détection instantanée des nouveaux projets (`#new-proj-banner`).
-> 2. **Optimiseur IA multi-plugins & `Build & Release` (`v9.2`)** : génération idempotente `AGY-AUTO` par projet (`project_optimizer.py`), QA T0 isolée, panneau universel **`Build & Release`** (`git_publisher.py`, `dashboard_publish.py`) et **10 catégories Paramètres**.
-> 3. **Pont d'identifiants RAM-only & Audit d'hygiène (`v9.3`)** : détection masquée en mémoire (`credentials_bridge.py`, `GIT_TERMINAL_PROMPT=0`), garde pré-publication Source / APK / `.deb` / `.zip` / `.pyz` (`release_hygiene.py`, `privacy_blocked_terms`).
-> 4. **Pipeline Release durci & Changelog auto (`v9.3.1`)** : parité `README.md`/`CHANGELOG.md` obligatoire avant commit/tag, réconciliation `origin/main`, push **`main` avant `$TAG`** (zéro `--force`) et injection automatique du Changelog dans GitHub Releases.
+## Why `Agy-Workspace-Sync`?
+
+Modern AI coding workflows waste thousands of tokens re-reading entire repositories, miss subtle structural decay, and scatter skills, plugins, and MCP servers across a dozen local tools. **`Agy-Workspace-Sync`** replaces guesswork with a **100% local, zero-dependency forensic cockpit** before a single LLM call is made.
+
+| Pillar | What It Solves |
+| :--- | :--- |
+| **Zero-Token Pre-Session Intelligence** | Maps repositories, detects `Doc-Drift`, import cycles, monoliths, and God Nodes completely offline—so every AI prompt starts with exact context instead of re-indexing your codebase. |
+| **True 0-LLM Deep Forensics** | Multi-threaded deep `SHA-256` hashing (`--forensic` / `--deep-hash`) catches stealth file mutations even when `mtime` and file size are unchanged, paired with multi-language AST analysis and `unslop-anything` UI checks (`detect.js` `0/0/0`). |
+| **Non-Destructive System Hygiene** | Three-tier cleanup (`SAFE` / `REVIEW` / `SYSTEM_RO`) guarded by **Hard Sanctuary** on Linux Mint & Windows, plus safe SQLite maintenance (`wal_checkpoint(PASSIVE)` + `optimize`) without `sudo`. |
+| **Zero Electron, Zero Cloud** | `100%` Python standard library (`3.11–3.14`), **0 external runtime dependencies**, ephemeral loopback-only HTTP/SSE server (`127.0.0.1`), offline Material Design 3 UI, **31 modules** (`< 1,450` lines/module), and **0 DAG cycles**. |
 
 ---
 
-## Pourquoi `Agy-Workspace-Sync` ?
+<a id="whats-new"></a>
+## What's New (`v9.1` – `v9.3.1`)
 
-- **Économie massive de tokens IA avant chaque session** : cartographie locale, détection des changements et `Doc-Drift` sans appeler aucun LLM. Vos prompts démarrent avec un contexte exact au lieu de relire tout le dépôt.
-- **Détection forensique 0-LLM** : empreinte `SHA-256` profonde (`--forensic` / `--deep-hash`) pour repérer les mutations furtives à `mtime`/taille identiques, AST multi-langages, cycles d'import, God Nodes et vérification UI `unslop-anything` (`detect.js` `0/0/0`).
-- **Hygiène PC/Dev sans `sudo` ni risque** : nettoyage classé en 3 tiers (`SAFE` / `REVIEW` / `SYSTEM_RO`) protégé par **Hard Sanctuary** Linux Mint & Windows, plus maintenance SQLite non destructive (`wal_checkpoint(PASSIVE)` + `optimize`).
-- **Autonomie totale, sans Electron ni cloud** : `100 %` Python stdlib (`3.11–3.14`), **0 dépendance externe** à l'exécution, serveur HTTP/SSE éphémère lié à `127.0.0.1`, interface Material Design 3 hors-ligne, **31 modules** (`< 1 450` lignes/module) et **0 cycle** dans le DAG.
+> [!NOTE]
+> **`v9.3.1`** hardens the end-to-end release pipeline with strict `README`/`CHANGELOG` parity gates, `origin/main` reconciliation, push-order enforcement (`main` before `$TAG`, zero `--force`), and automated GitHub Release changelog injection.
+
+- **`v9.3.1` — Hardened Release Pipeline & Auto-Changelog**: Enforces `README.md`/`CHANGELOG.md` parity before commit/tag, reconciles `origin/main`, guarantees non-destructive push order (`main` before `$TAG`), and injects release notes automatically into GitHub Releases.
+- **`v9.3` — RAM-Only Credentials Bridge & Release Hygiene Audit**: Masked in-memory credential detection (`credentials_bridge.py`, `GIT_TERMINAL_PROMPT=0`) and pre-publish hygiene gates across Source, APK, `.deb`, `.zip`, and `.pyz` artifacts (`release_hygiene.py`, `privacy_blocked_terms`).
+- **`v9.2` — Multi-Plugin AI Optimizer & `Build & Release`**: Idempotent `AGY-AUTO` project optimization (`project_optimizer.py`), isolated T0 QA gates, universal **`Build & Release`** panel (`git_publisher.py`, `dashboard_publish.py`), and **10 validated Settings categories**.
+- **`v9.1` — Antigravity / AGY-Context / Context-Mode Telemetry**: Read-only SQLite collection (`?mode=ro`) over `pricing_ledger_v1.sqlite` and `context.db`, surfacing `7d Quota`, `CM tok`, anomaly KPIs, per-project breakdowns, and instant new-project banners (`#new-proj-banner`).
 
 ---
 
-<a id="fonctionnalites"></a>
-## Toutes les fonctionnalités (9 vues M3 & moteur)
+<a id="architecture"></a>
+## Architecture Overview
 
-| Vue / Module | Rôle | Actions clés |
+Every scan, audit, and cleanup operation runs locally inside a strict acyclic module graph (**31 modules**, **0 import cycles**) with an authenticated loopback bridge (`127.0.0.1`).
+
+```mermaid
+flowchart LR
+    subgraph Local["Local Environment (Read-Only Discovery)"]
+        Repos["Multi-Project Workspaces<br/>AST · Deep SHA-256 · Doc-Drift"]
+        Agents["12 AI Coding Agents<br/>Skills · Plugins · MCP"]
+        DBs["Local SQLite Telemetry<br/>?mode=ro Read-Only"]
+    end
+
+    subgraph Engine["Agy-Workspace-Sync Core (Python 3.11–3.14 Stdlib · 0 Deps · 0 DAG Cycles)"]
+        Forensics["Forensics & T0 QA Engine"]
+        Sanctuary["Hard Sanctuary Cleaner<br/>SAFE / REVIEW / SYSTEM_RO"]
+        Publish["Build & Release Pipeline<br/>RAM-Only Auth · Hygiene Gates"]
+    end
+
+    subgraph UI["Offline Interfaces (127.0.0.1 · 256-bit Token · CSP)"]
+        Web["Material Design 3 Web App<br/>10 Views · HTTP/SSE"]
+        TUI["Fullscreen Terminal TUI<br/>--menu (Linux / Windows)"]
+        CLI["Scriptable CLI<br/>JSON / MD / LLM Exports"]
+    end
+
+    Repos --> Forensics
+    Agents --> Forensics
+    DBs --> Forensics
+    Forensics --> Web
+    Forensics --> TUI
+    Forensics --> CLI
+    Sanctuary --> Web
+    Publish --> Web
+```
+
+---
+
+<a id="benchmarks"></a>
+## Benchmarks & Resource Footprint
+
+### Architectural Footprint vs. Alternatives
+
+| Dimension | `Agy-Workspace-Sync` | Electron-Based Dev Cockpits | Raw LLM Repo Pre-Indexing |
+| :--- | :---: | :---: | :---: |
+| **Runtime Dependencies** | **0** (Python `3.11–3.14` stdlib) | Chromium + Node.js + npm tree | External SDKs + Cloud API |
+| **Pre-Session LLM Token Cost** | **0 tokens** | 0 – High (if cloud-backed) | High (full repo context window) |
+| **Architecture Integrity** | **31 modules** (`< 1,450` LOC/mod) · **0 DAG cycles** | Monolithic bundle | N/A |
+| **Network Exposure** | `127.0.0.1` only · **256-bit HMAC** · `64 KiB` body cap | Variable + remote telemetry | Cloud endpoints required |
+| **Test Suite** | **155 PASS** + isolated `--selftest` sandbox | Varies | Non-deterministic |
+| **Offline Capability** | **100% offline** (`.deb`, `.pyz`, `.exe`, Standalone ZIP) | Partial | None |
+
+### Measured Runtime Performance
+
+> [!TIP]
+> Reproduce these measurements on your own hardware using `python3 scripts/bench.py` (stdlib-only, zero side effects).
+
+| Workload | Target Metric | Result *(replace via `scripts/bench.py`)* | Notes |
+| :--- | :--- | :---: | :--- |
+| **CLI Cold Start** (`--version` / `--help`) | Wall time | `TBD ms` | Stdlib imports only, no venv overhead |
+| **Isolated Self-Test** (`--selftest`) | Wall time | `TBD ms` | Full sandbox verification |
+| **Agent Discovery** (`--agents`) | Wall time | `TBD ms` | Read-only scan across 12 AI coder paths |
+| **Disk Hygiene Scan** (`--clean-scan`) | Wall time | `TBD ms` | Read-only tier classification (`SAFE`/`REVIEW`/`SYSTEM_RO`) |
+| **Deep Forensic Hash** (`--forensic`) | Throughput | `TBD MB/s` | Multi-threaded `SHA-256` (`×5–8` threads) |
+| **Local Web Cockpit Idle** (`--web`) | Peak RSS | `TBD MiB` | Loopback HTTP/SSE server without Electron |
+
+*Reference hardware: `[CPU / RAM / OS / Python version — auto-filled by scripts/bench.py]`*
+
+---
+
+<a id="features"></a>
+## Features (10 Material Design 3 Views + Fullscreen TUI)
+
+| View / Module | Purpose | Key Capabilities |
 | :--- | :--- | :--- |
-| **1. `Aperçu`** | Tableau de bord synthétique du poste et des dépôts. | Score de santé global + ventilation exacte, deltas inter-runs (`prev_report.json` vs `last_report.json`), KPI projets / alertes / cache. |
-| **2. `Projets`** | Forensique multi-projets 0-Token. | AST multi-langages, Deep `SHA-256` (×5–8 threads), monolithes, cycles d'import, God Nodes, `Doc-Drift` flou, **Side Sheet** de détail + prompt Antigravity prêt à copier. |
-| **3. `Nettoyage`** | Hygiène disque PC/Dev et bases SQLite. | Tiers `SAFE` / `REVIEW` / `SYSTEM_RO`, **Hard Sanctuary** Linux Mint & Windows (racines, profils, symlinks sortants protégés), `wal_checkpoint` / `optimize` SQLite, Cargo offload. |
-| **4. `Outils & Agents`** | Inventaire unifié de l'environnement IA & Dev. | **12 codeurs IA** détectés dynamiquement, inventaire filtrable de tous les plugins & skills installés, audit parité Portable / Installé / `.deb` en 1 clic, audit MCP + DLP. |
-| **5. `Radar GitHub`** | Veille technique contextuelle 0-token. | Découverte multi-codeurs équilibrée (catégorie `Agent Skill`), traduction FR automatique + cache local, bouton **`Installer` 1-clic** vérifié, filtre `Installables uniquement`, miroir multi-agents. |
-| **6. `Synthèse`** (`#synthesis`) | Compte-rendu exécutif immédiat post-scan. | Redirection automatique après `Sync rapide` ou `Audit profond` (`auto_redirect_synthesis`), deltas avant/après, ratio de cache `SHA-256`, actions immédiates. |
-| **7. `Logs & Audit`** (`#logs`) | Observabilité interne structurée et partageable. | Journal JSONL `0o600`, filtres par sévérité/module, mode `Verbose`, **anonymisation PII** pour partage LLM, exports `.md`, `.json`, `.jsonl`, `.txt` et `llm`. |
-| **8. `Auto-Remediator`** | Corrections internes réversibles et atomiques. | Sauvegarde `.bak.<ts>` préalable : `chmod 0600` sur `.env` / `mcp_config.json`, désactivation MCP optionnel (`disabled: true`), symlinks morts, `Doc-Drift`, SQLite WAL. |
-| **9. `Build & Release`** (`#publish`) | QA T0, preflight & publication GitHub sans `--force`. | 7 pilules preflight (`.gitignore`, PII, cycles, `gh`/`gpg`), builders allowlistés, dry-run, suivi CI et logs échoués anonymisés. |
-| **10. `Paramètres` & `À propos`** | Configuration complète et diagnostic du cockpit. | **10 catégories** validées côté serveur (`SCHEMA_VERSION = "9.3"`), migration auto depuis `"9.2"`, Reset, Export JSON, version et contrôle des mises à jour. |
-| **Terminal TUI (`--menu`)** | Interface plein écran sans navigateur. | Auto-responsive (`Alt-Screen`, `SIGWINCH` sous Linux / `msvcrt` sous Windows), raccourcis directs vers scans, nettoyage, outils, logs et réparations. |
+| **1. `Overview`** | Executive dashboard of host & repositories | Global health score + exact breakdown, inter-run deltas (`prev_report.json` vs `last_report.json`), project/alert/cache KPIs. |
+| **2. `Projects`** | 0-Token multi-project forensics | Multi-language AST, deep `SHA-256` (`×5–8` threads), monoliths, import cycles, God Nodes, fuzzy `Doc-Drift`, detail **Side Sheet** + copy-ready Antigravity prompt. |
+| **3. `Cleanup`** | PC/Dev disk & SQLite hygiene | `SAFE` / `REVIEW` / `SYSTEM_RO` tiers, Linux Mint & Windows **Hard Sanctuary** (roots, profiles, escaping symlinks locked), SQLite `wal_checkpoint` / `optimize`, Cargo offload. |
+| **4. `Tools & Agents`** | Unified AI & Dev environment inventory | Dynamic detection of **12 AI coders**, filterable inventory of installed plugins & skills, 1-click Portable / Installed / `.deb` parity audit, MCP + DLP audit. |
+| **5. `GitHub Radar`** | 0-Token contextual tech watch | Balanced multi-coder discovery (`Agent Skill` category), local translation cache, verified **1-click `Install`**, `Installable only` filter, multi-agent mirroring. |
+| **6. `Synthesis`** (`#synthesis`) | Immediate post-scan executive brief | Auto-redirect after `Quick Sync` or `Deep Audit` (`auto_redirect_synthesis`), before/after deltas, `SHA-256` cache hit ratio, actionable next steps. |
+| **7. `Logs & Audit`** (`#logs`) | Structured, shareable observability | `0o600` JSONL audit log, severity/module filters, `Verbose` mode, automatic **PII anonymization** for LLM sharing, `.md` / `.json` / `.jsonl` / `.txt` / `llm` exports. |
+| **8. `Auto-Remediator`** | Reversible atomic self-healing | Mandatory `.bak.<ts>` backups before action: `chmod 0600` on `.env` / `mcp_config.json`, optional MCP disable (`disabled: true`), dead symlinks, `Doc-Drift`, SQLite WAL. |
+| **9. `Build & Release`** (`#publish`) | T0 QA, preflight & zero-`--force` publishing | 7 preflight pills (`.gitignore`, PII, cycles, `gh`/`gpg`), allowlisted builders, dry-run mode, CI tracking, and anonymized failed CI logs. |
+| **10. `Settings` & `About`** | Full cockpit configuration & diagnostics | **10 server-validated categories** (`SCHEMA_VERSION = "9.3"`), automatic migration from `"9.2"`, Reset, JSON Export, version & update checks. |
+| **Terminal TUI (`--menu`)** | Browserless fullscreen cockpit | Auto-responsive (`Alt-Screen`, `SIGWINCH` on Linux / `msvcrt` on Windows) with direct shortcuts to scans, cleanup, tools, logs, and remediation. |
 
 ---
 
-<a id="codeurs-ia"></a>
-## Écosystème Multi-Codeurs IA supportés (`12` agents)
+<a id="ai-coders"></a>
+## Supported AI Coding Agents (`12` Agents)
 
-Détection **100 % en lecture seule** par `agy_sync/agent_discovery.py`, sur Linux, Windows et macOS (sans `sudo`).
+**100% read-only** detection via `agy_sync/agent_discovery.py` across Linux, Windows, and macOS (no `sudo` required).
 
-| Agent | Chemins / Points d'entrée détectés (Linux & Windows) | Audit Skills / Plugins / MCP |
-| :--- | :--- | :--- |
-| **Google Antigravity** | `agy`, `antigravity`, `~/.gemini`, `~/.gemini/config/mcp_config.json`, `$XDG_CONFIG_HOME/Antigravity`, `%APPDATA%\Antigravity` | Skills (`~/.gemini/{config,antigravity}/skills`), Plugins (`~/.gemini/{config,antigravity}/plugins`), MCP (`mcp_config.json`), sondes symlinks offload |
-| **Gemini CLI** | `gemini`, `~/.gemini/settings.json`, `~/.gemini/extensions` | Extensions / Plugins (`~/.gemini/extensions`) |
-| **Claude Code** | `claude`, `~/.claude`, `~/.claude.json`, `~/.claude/commands`, `~/.claude/agents` | Skills (`~/.claude/skills`), Plugins (`~/.claude/plugins`), MCP (`~/.claude.json`) |
-| **OpenAI Codex CLI** | `codex`, `~/.codex`, `~/.codex/config.toml` | Skills (`~/.codex/skills`, `~/.agents/skills`), MCP (`~/.codex/config.toml`) |
-| **Cursor** | `cursor`, `~/.cursor`, `~/.cursor/rules` | Rules / Skills (`~/.cursor/rules`), MCP (`~/.cursor/mcp.json`) |
-| **Windsurf** | `windsurf`, `~/.codeium/windsurf` | MCP (`~/.codeium/windsurf/mcp_config.json`) |
-| **OpenCode** | `opencode`, `$XDG_CONFIG_HOME/opencode`, `$XDG_DATA_HOME/opencode`, `%APPDATA%\opencode`, `%LOCALAPPDATA%\opencode` | Détection binaire & configuration |
-| **Cline** | VS Code `globalStorage/saoudrizwan.claude-dev`, `~/.vscode/extensions/saoudrizwan.claude-dev-*` | Détection extension & stockage global |
-| **Roo Code** | VS Code `globalStorage/rooveterinaryinc.roo-cline`, `~/.vscode/extensions/rooveterinaryinc.roo-cline-*` | Détection extension & stockage global |
-| **Continue** | `~/.continue`, `~/.vscode/extensions/continue.continue-*` | Détection configuration & extension |
-| **Aider** | `aider`, `~/.aider*` | Détection binaire & fichiers de session/config |
-| **VS Code Copilot** | `~/.vscode/extensions/github.copilot-*` | Détection extension VS Code |
+| Agent | Audited Components |
+| :--- | :--- |
+| **Google Antigravity** | Skills, Plugins, MCP (`mcp_config.json`), offload symlink probes |
+| **Gemini CLI** | CLI binary, settings, Extensions / Plugins |
+| **Claude Code** | Skills, Plugins, Commands, Agents, MCP (`~/.claude.json`) |
+| **OpenAI Codex CLI** | Skills (`~/.codex/skills`, `~/.agents/skills`), MCP (`config.toml`) |
+| **Cursor** | Rules / Skills (`~/.cursor/rules`), MCP (`mcp.json`) |
+| **Windsurf** | MCP (`~/.codeium/windsurf/mcp_config.json`) |
+| **OpenCode** | Binary & XDG / AppData configuration |
+| **Cline** | VS Code extension & global storage |
+| **Roo Code** | VS Code extension & global storage |
+| **Continue** | `~/.continue` config & VS Code extension |
+| **Aider** | Binary & session/config files (`~/.aider*`) |
+| **VS Code Copilot** | VS Code extension detection |
+
+<details>
+<summary><strong>Inspect all detected Linux & Windows paths (12 agents)</strong></summary>
+
+| Agent | Detected Paths / Entry Points (Linux & Windows) |
+| :--- | :--- |
+| **Google Antigravity** | `agy`, `antigravity`, `~/.gemini`, `~/.gemini/config/mcp_config.json`, `$XDG_CONFIG_HOME/Antigravity`, `%APPDATA%\Antigravity`, `~/.gemini/{config,antigravity}/{skills,plugins}` |
+| **Gemini CLI** | `gemini`, `~/.gemini/settings.json`, `~/.gemini/extensions` |
+| **Claude Code** | `claude`, `~/.claude`, `~/.claude.json`, `~/.claude/{commands,agents,skills,plugins}` |
+| **OpenAI Codex CLI** | `codex`, `~/.codex`, `~/.codex/config.toml`, `~/.codex/skills`, `~/.agents/skills` |
+| **Cursor** | `cursor`, `~/.cursor`, `~/.cursor/rules`, `~/.cursor/mcp.json` |
+| **Windsurf** | `windsurf`, `~/.codeium/windsurf`, `~/.codeium/windsurf/mcp_config.json` |
+| **OpenCode** | `opencode`, `$XDG_CONFIG_HOME/opencode`, `$XDG_DATA_HOME/opencode`, `%APPDATA%\opencode`, `%LOCALAPPDATA%\opencode` |
+| **Cline** | VS Code `globalStorage/saoudrizwan.claude-dev`, `~/.vscode/extensions/saoudrizwan.claude-dev-*` |
+| **Roo Code** | VS Code `globalStorage/rooveterinaryinc.roo-cline`, `~/.vscode/extensions/rooveterinaryinc.roo-cline-*` |
+| **Continue** | `~/.continue`, `~/.vscode/extensions/continue.continue-*` |
+| **Aider** | `aider`, `~/.aider*` |
+| **VS Code Copilot** | `~/.vscode/extensions/github.copilot-*` |
+
+</details>
 
 ---
 
 <a id="installation"></a>
-## Installation & Démarrage rapide (`< 60s`)
+## Installation & Quick Start (`< 60s`)
 
-### Quel fichier télécharger dans GitHub Releases ?
+### Release Artifacts
 
-| Plateforme | Fichier | Détails |
+| Platform | Artifact | Highlights |
 | :--- | :--- | :--- |
-| **Debian / Ubuntu / Linux Mint** | `agy-workspace-sync_9.3.1-1_all.deb` | Paquet natif `.deb` (commandes `agy-sync`, `agy-sync-desktop`, entrée menu & icône SVG). |
-| **Windows (portable `.exe`)** | `agy-workspace-sync-v9.3.1-windows-portable.zip` | Inclut `Agy-Workspace-Sync.exe`, le marqueur `.portable` et la documentation. |
-| **Windows (zéro installation / AV-friendly)** | `agy-workspace-sync-v9.3.1-windows-standalone.zip` | Embarque Python `3.12.9` officiel (téléchargé depuis `www.python.org` + SHA-256), **0 faux positif antivirus**, lanceurs `.vbs` / `.bat`. |
-| **Linux (portable `.pyz`)** | `agy-workspace-sync-linux-portable.pyz` | Zipapp stdlib-only exécutable sur Python `3.11–3.14+`. |
-| **Linux (binaire x86_64)** | `agy-workspace-sync-linux-x64` | Binaire autonome compilé via PyInstaller. |
-| **Vérification d'intégrité** | `SHA256SUMS` | Empreintes SHA-256 unifiées de tous les livrables de la release. |
+| **Debian / Ubuntu / Linux Mint** | `agy-workspace-sync_9.3.1-1_all.deb` | Native `.deb` package (`agy-sync`, `agy-sync-desktop`, app menu entry & SVG icon). |
+| **Windows (Portable `.exe`)** | `agy-workspace-sync-v9.3.1-windows-portable.zip` | Includes `Agy-Workspace-Sync.exe`, `.portable` marker, and docs. |
+| **Windows (Zero-Install / AV-Friendly)** | `agy-workspace-sync-v9.3.1-windows-standalone.zip` | Bundles official Python `3.12.9` from `www.python.org` (SHA-256 verified), **0 AV false positives**, `.vbs` / `.bat` launchers. |
+| **Linux (Portable `.pyz`)** | `agy-workspace-sync-linux-portable.pyz` | Stdlib-only zipapp executable on Python `3.11–3.14+`. |
+| **Linux (`x86_64` Binary)** | `agy-workspace-sync-linux-x64` | Standalone PyInstaller binary. |
+| **Integrity Checksums** | `SHA256SUMS` | Unified SHA-256 checksums for every release artifact. |
 
 ### Debian / Ubuntu / Linux Mint
 
 ```bash
-# 1. Installer le paquet natif .deb
+# 1. Install the native .deb package
 sudo apt install ./agy-workspace-sync_9.3.1-1_all.deb
 agy-sync-desktop
 
-# 2. Ou synchroniser Source / CLI / .pyz / icône bureau portable sans sudo
+# 2. Or sync Source / CLI / .pyz / portable desktop icon without sudo
 bash scripts/linux/sync_all_installs.sh
 
-# 3. Ou lancer directement depuis les sources
+# 3. Or run directly from source
 python3 agy_workspace_sync.py --web --app-window
 ```
 
 ### Windows
 
 ```powershell
-# Portable (.exe) : décompresser le ZIP puis double-cliquer sur Agy-Workspace-Sync.exe
-# Standalone (Python 3.12.9 embarqué) : décompresser puis double-cliquer sur Lancer-Agy-Workspace-Sync.vbs
+# Portable (.exe): extract ZIP and double-click Agy-Workspace-Sync.exe
+# Standalone (embedded Python 3.12.9): extract ZIP and double-click Lancer-Agy-Workspace-Sync.vbs
 
-# Ou installation PowerShell utilisateur (depuis le dépôt cloné)
+# Or per-user PowerShell install from cloned repository
 powershell -ExecutionPolicy Bypass -File scripts/windows/install-windows.ps1
 ```
 
-### Mode `100 %` Portable (`--portable` / `.portable`)
+### 100% Portable Mode (`--portable` / `.portable`)
 
-Placez un fichier vide nommé `.portable` à côté de l'application (ou passez `--portable`) : toute la configuration et le cache sont isolés dans `.agy-portable/{config,cache}` sans rien écrire dans le profil système.
+Place an empty `.portable` file next to the binary (or pass `--portable`) to isolate all config and cache inside `.agy-portable/{config,cache}` without touching your OS user profile:
 
 ```bash
 python3 agy_workspace_sync.py --portable --web --app-window
@@ -137,83 +245,84 @@ python3 agy_workspace_sync.py --portable --web --app-window
 
 ---
 
-<a id="cli"></a>
-## Référence CLI essentielle
+<a id="cli-reference"></a>
+## CLI Reference
 
-| Option | Rôle |
+| Flag | Description |
 | :--- | :--- |
-| `--web --app-window` | Lance l'application web M3 locale (`127.0.0.1` + SSE) dans une fenêtre dédiée sans barre d'outils. |
-| `--keep-alive` | Maintient le serveur `--web` actif même après fermeture de la fenêtre. |
-| `--menu` | Ouvre l'interface Terminal TUI plein écran auto-responsive. |
-| `--forensic` (alias `--deep-hash`) | Force la relecture et le re-hachage `SHA-256` complet (détecte les mutations furtives). |
-| `--agents` | Affiche les 12 agents codeurs IA détectés, leurs plugins et skills installés. |
-| `--optimize-project NAME` | Optimise un projet pour codeurs IA (marqueurs `AGY-AUTO`, budget `HOT`, `.git/info/exclude`, respecte `--dry-run`). |
-| `--qa-check NAME` | Exécute les portes QA T0 isolées du dépôt (syntaxe, tests, cycles AST, scan PII/secrets). |
-| `--publish-preflight NAME` | Vérifie les prérequis de release en lecture seule (`.gitignore`, PII, cycles, `gh`/`gpg`, builders). |
-| `--parity-check` | Vérifie la parité entre `Source`, `CLI`, `Portable .pyz`, `.desktop` et `.deb`. |
-| `--radar` | Active le Radar GitHub contextuel 0-token (cache 24h, lecture seule). |
-| `--radar-install OWNER/REPO` | Inspecte et installe un outil GitHub Radar vérifié (respecte `--dry-run` et `-y` / `--yes`). |
-| `--clean-scan` | Scanne les caches PC/Dev en lecture seule (tableau ou `--json`). |
-| `--clean-safe` | Nettoie les cibles `SAFE` et exécute la maintenance SQLite (respecte `--dry-run`). |
-| `--logs-export FMT` | Exporte les logs d'audit (`md`, `json`, `jsonl`, `txt`, `llm` — anonymisés par défaut, `--out PATH`, `--verbose`, `--no-anonymize`). |
-| `--remediate-list` | Liste les auto-réparations internes disponibles en lecture seule. |
-| `--portable` | Active le mode portable autonome (`.agy-portable/{config,cache}`). |
-| `--selftest` | Exécute l'auto-test intégré dans un bac à sable temporaire (aucun effet de bord). |
+| `--web --app-window` | Launch the local M3 web app (`127.0.0.1` + SSE) in a dedicated chromeless window. |
+| `--keep-alive` | Keep the `--web` server running after closing the window. |
+| `--menu` | Open the auto-responsive fullscreen Terminal TUI. |
+| `--forensic` *(alias `--deep-hash`)* | Force full file reads and deep `SHA-256` re-hashing (detects stealth mutations). |
+| `--agents` | List all 12 detected AI coding agents along with installed plugins and skills. |
+| `--optimize-project NAME` | Optimize a repository for AI coders (`AGY-AUTO` markers, `HOT` budget, `.git/info/exclude`, honors `--dry-run`). |
+| `--qa-check NAME` | Run isolated T0 QA gates on a repository (syntax, tests, AST cycles, PII/secret scan). |
+| `--publish-preflight NAME` | Run read-only release readiness checks (`.gitignore`, PII, cycles, `gh`/`gpg`, builders). |
+| `--parity-check` | Verify parity across `Source`, `CLI`, `Portable .pyz`, `.desktop`, and `.deb`. |
+| `--radar` | Run the 0-token contextual GitHub Radar (24h local cache, read-only). |
+| `--radar-install OWNER/REPO` | Inspect and install a verified GitHub Radar tool (honors `--dry-run` and `-y` / `--yes`). |
+| `--clean-scan` | Scan PC/Dev caches in read-only mode (table or `--json`). |
+| `--clean-safe` | Clean `SAFE` targets and run SQLite maintenance (honors `--dry-run`). |
+| `--logs-export FMT` | Export audit logs (`md`, `json`, `jsonl`, `txt`, `llm` — PII-anonymized by default; supports `--out PATH`, `--verbose`, `--no-anonymize`). |
+| `--remediate-list` | List available internal self-healing remediations in read-only mode. |
+| `--portable` | Enable standalone portable mode (`.agy-portable/{config,cache}`). |
+| `--selftest` | Run the built-in self-test suite inside a temporary sandbox (zero side effects). |
 
 ---
 
-<a id="compilation"></a>
-## Compilation, Tests & Développement
+## Building, Testing & Development
+
+<details>
+<summary><strong>Test suite, package builders & release orchestration commands</strong></summary>
 
 ```bash
-# Tests unitaires & intégration (155 tests PASS)
+# Unit & integration test suite (155 tests PASS)
 PYTHONDONTWRITEBYTECODE=1 pytest -o cache_dir=/tmp/agy_sync_pytest_cache -q
 
-# Auto-test autonome
+# Built-in sandboxed self-test
 python3 agy_workspace_sync.py --selftest
 
-# Construire le paquet natif Debian/Ubuntu/Linux Mint (.deb + .sha256)
+# Build native Debian/Ubuntu/Linux Mint package (.deb + .sha256)
 python3 scripts/build_deb.py
 
-# Construire le zipapp Linux portable (.pyz)
+# Build Linux portable zipapp (.pyz)
 python3 scripts/build_portable_linux.py --out dist/agy-workspace-sync-linux-portable.pyz
 
-# Construire le ZIP portable multi-plateforme (+ .sha256)
+# Build cross-platform portable ZIP (+ .sha256)
 python3 scripts/build_portable_zip.py
 
-# Construire le ZIP Windows Standalone (Python 3.12.9 officiel embarqué)
+# Build Windows Standalone ZIP (embedded official Python 3.12.9)
 python3 scripts/build_windows_standalone.py
 
-# Vérifier l'intégrité des livrables téléchargés
+# Verify artifact integrity
 sha256sum -c SHA256SUMS
-```
 
-```powershell
-# Windows : compiler Agy-Workspace-Sync.exe (PyInstaller)
-powershell -ExecutionPolicy Bypass -File scripts/windows/build_windows_exe.ps1
-```
-
-Orchestration complète de release (builds, vérifications, tag & publication GitHub) :
-
-```bash
+# Full release orchestration (dry-run)
 bash scripts/release.sh --dry-run
 ```
 
-Documentation technique : [Architecture & DAG strict](docs/ARCHITECTURE.md) · [Guide de contribution](CONTRIBUTING.md) · [Historique des versions](CHANGELOG.md)
+```powershell
+# Windows: build Agy-Workspace-Sync.exe (PyInstaller)
+powershell -ExecutionPolicy Bypass -File scripts/windows/build_windows_exe.ps1
+```
+
+</details>
+
+Technical Documentation: [Architecture & Strict DAG](docs/ARCHITECTURE.md) · [Contributing Guide](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 ---
 
-<a id="securite"></a>
-## Sécurité & Confidentialité
+<a id="security"></a>
+## Security & Privacy
 
-- **Surface réseau minimale** : serveur HTTP/SSE local lié uniquement à `127.0.0.1:<port>` (jamais `0.0.0.0`), authentifié par jeton **256 bits** (`hmac.compare_digest`), validation `Host`/`Origin`, en-têtes **CSP** stricts et corps de requête plafonné à `64 KiB`.
-- **Hard Sanctuary** : aucune suppression possible de répertoires système, profils personnels, fichiers sensibles ou symlinks sortants ; les éléments `SYSTEM_RO` sont strictement en lecture seule.
-- **Zéro télémétrie & anonymisation PII** : aucune donnée envoyée vers un tiers. Les exports `#logs` (`llm`, `.md`, `.json`, `.jsonl`, `.txt`) masquent automatiquement secrets et chemins personnels.
-- Voir [SECURITY.md](SECURITY.md) pour le modèle de menace complet et la procédure de signalement.
+- **Minimal Attack Surface**: Local HTTP/SSE server binds strictly to `127.0.0.1:<port>` (never `0.0.0.0`), secured with a **256-bit token** (`hmac.compare_digest`), strict `Host`/`Origin` validation, **CSP** headers, and a `64 KiB` request body cap.
+- **Hard Sanctuary Protection**: System roots, user profiles, sensitive config files, and escaping symlinks are structurally locked against deletion; `SYSTEM_RO` entries are strictly read-only.
+- **Zero Telemetry & PII Anonymization**: Zero outbound analytics. All `#logs` exports (`llm`, `.md`, `.json`, `.jsonl`, `.txt`) automatically redact secrets and personal filesystem paths.
+- See [SECURITY.md](SECURITY.md) for the complete threat model and disclosure policy.
 
 ---
 
-## Licence & Auteur
+## License & Author
 
-- **Auteur** : Johan Crokaert — [github.com/Utaku08](https://github.com/Utaku08) — `agata.sensei@gmail.com`
-- **Licence** : [MIT](LICENSE)
+- **Author**: [Utaku08](https://github.com/Utaku08)
+- **License**: [MIT](LICENSE)
