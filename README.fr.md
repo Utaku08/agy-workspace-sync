@@ -4,9 +4,9 @@
 
 <br />
 
-<img src="assets/agy-workspace-sync.svg" alt="Logo Agy-Workspace-Sync" width="84" height="84" />
 
-# Agy-Workspace-Sync
+
+# Agy-Workspace-Sync <img src="assets/agy-workspace-sync.svg" alt="Logo Agy-Workspace-Sync" width="84" height="84" />
 
 **Cockpit local 0-Token, Material Design 3 à bord perdu, Forensique multi-projets & Inventaire Multi-Codeurs IA pour Linux et Windows**
 
