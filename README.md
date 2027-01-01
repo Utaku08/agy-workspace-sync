@@ -52,7 +52,27 @@ Modern AI coding workflows waste thousands of tokens re-reading entire repositor
 | **Zero Electron, Zero Cloud** | `100%` Python standard library (`3.11–3.14`), **0 external runtime dependencies**, ephemeral loopback-only HTTP/SSE server (`127.0.0.1`), offline Material Design 3 UI, **31 modules** (`< 1,450` lines/module), and **0 DAG cycles**. |
 
 ---
+<a id="interactive-demo"></a>
+## Interactive Demo (Zero Install)
 
+Test the Material Design 3 cockpit directly in your browser using 100% synthetic, anonymized telemetry—no backend, no account, and no installation required.
+
+<div align="center">
+  <a href="https://utaku08.github.io/agy-workspace-sync/" target="_blank">
+    <img src="assets/demo-preview.png" alt="Launch Agy-Workspace-Sync Interactive Demo" width="92%" />
+  </a>
+  <p>
+    <a href="https://utaku08.github.io/agy-workspace-sync/">
+      <img src="https://img.shields.io/badge/%E2%96%B6%20Launch%20Interactive%20Cockpit-0f766e?style=for-the-badge" alt="Launch Interactive Cockpit" />
+    </a>
+  </p>
+</div>
+
+**What you can explore live:**
+- **All 10 Material Design 3 views**: Overview, Projects (with interactive forensic Side Sheet), Tokens & Quotas, Cleanup, Tools & Agents, GitHub Radar, Build & Release, Logs, Settings, and About.
+- **Live UI controls**: switch between **4 color palettes** (`Teal`, `Cobalt`, `Violet`, `Amber`), **Light / Dark mode**, and **EN / FR** language in real time.
+- **Interactive filters & exports**: filter the 12 AI coders, test GitHub Radar category toggles, sort token consumption per project, and inspect PII-redacted log exports.
+- **Offline fallback**: clone the repo and open `docs/index.html` directly in any browser—zero external dependencies.
 <a id="whats-new"></a>
 ## What's New (`v9.1` – `v9.3.1`)
 
